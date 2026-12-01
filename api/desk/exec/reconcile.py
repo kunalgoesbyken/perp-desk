@@ -4,6 +4,7 @@ from datetime import datetime
 from desk.alerts import alert
 from desk.exec import journal, monitor, protect
 from desk.exec.equity import record_equity
+from desk.exec.orders import LIVE_STATES
 from desk.exec.submit import Executor
 from desk.exec.venue import VenueRejected
 
@@ -68,6 +69,29 @@ async def _settle(ex: Executor) -> list[dict]:
     return settled
 
 
+async def _enforce_kill(ex: Executor) -> list[dict]:
+    if not await journal.killed(ex.conn, ex.network):
+        return []
+    cancelled: list[dict] = []
+    for o in await ex.venue.active_orders():
+        if o.reduce_only:
+            continue
+        await ex.cancel(o.symbol, o.client_order_index)
+        cancelled.append(
+            monitor.plain(
+                {
+                    "kind": "kill_cancel",
+                    "client_order_index": o.client_order_index,
+                    "symbol": o.symbol,
+                    "side": o.side,
+                    "order_type": o.order_type,
+                    "base": o.base,
+                }
+            )
+        )
+    return cancelled
+
+
 async def _journal(ex: Executor) -> list[dict]:
     resolved: list[dict] = []
     for tx in await journal.unresolved(ex.conn, ex.network):
@@ -86,15 +110,17 @@ async def _unknown_venue_orders(ex: Executor) -> list[dict]:
     active = await ex.venue.active_orders()
     rows = await (
         await ex.conn.execute(
-            "select client_order_index from desk.orders where network = %s and client_order_index = any(%s)",
+            "select client_order_index, state from desk.orders "
+            "where network = %s and client_order_index = any(%s)",
             (ex.network, [o.client_order_index for o in active]),
         )
     ).fetchall()
-    known = {r["client_order_index"] for r in rows}
+    local = {r["client_order_index"]: r["state"] for r in rows}
     return [
         monitor.plain(
             {
-                "kind": "unknown_venue_order",
+                "kind": "venue_live_local_closed" if o.client_order_index in local else "unknown_venue_order",
+                "local_state": local.get(o.client_order_index),
                 "client_order_index": o.client_order_index,
                 "venue_order_index": o.venue_order_index,
                 "symbol": o.symbol,
@@ -105,7 +131,7 @@ async def _unknown_venue_orders(ex: Executor) -> list[dict]:
             }
         )
         for o in active
-        if o.client_order_index not in known
+        if local.get(o.client_order_index) not in LIVE_STATES
     ]
 
 
@@ -141,6 +167,7 @@ async def _reconcile(ex: Executor, trigger: str, actor: str) -> ReconcileReport:
     now = ex.now()
     await record_equity(ex.conn, ex.network, (await ex.venue.account()).equity, now)
     applied = await _settle(ex)
+    applied += await _enforce_kill(ex)
     synced = await monitor.sync(ex.conn, ex.venue, "reconcile")
     applied += synced.applied
     diffs = list(synced.diffs)
