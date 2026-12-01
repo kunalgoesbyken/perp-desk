@@ -1,4 +1,3 @@
-import os
 from functools import cache
 
 from pydantic import BaseModel, ConfigDict, SecretStr
@@ -29,16 +28,22 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     deepseek_api_key: SecretStr | None = None
+    lighter_testnet_account_index: int | None = None
+    lighter_testnet_service_api_private_key: SecretStr | None = None
+    lighter_testnet_cli_api_private_key: SecretStr | None = None
+    lighter_mainnet_account_index: int | None = None
+    lighter_mainnet_service_api_private_key: SecretStr | None = None
+    lighter_mainnet_cli_api_private_key: SecretStr | None = None
     host: str = "127.0.0.1"
     port: int = 8000
 
     def venue_keys(self, api_key_role: str = "service") -> VenueKeys | None:
-        prefix = f"LIGHTER_{self.network.upper()}_"
-        account = os.environ.get(f"{prefix}ACCOUNT_INDEX")
-        key = os.environ.get(f"{prefix}{api_key_role.upper()}_API_PRIVATE_KEY")
-        if self.network == "paper" or not account or not key:
+        prefix = f"lighter_{self.network}_"
+        account = getattr(self, f"{prefix}account_index", None)
+        key = getattr(self, f"{prefix}{api_key_role}_api_private_key", None)
+        if account is None or key is None:
             return None
-        return VenueKeys(account_index=int(account), api_private_key=SecretStr(key))
+        return VenueKeys(account_index=account, api_private_key=key)
 
     def secret_values(self) -> list[str]:
         values = [

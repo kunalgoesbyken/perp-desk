@@ -5,18 +5,20 @@ from decimal import Decimal
 from typing import Any
 
 import httpx
+import psycopg
 import structlog
 import websockets
 from psycopg.types.json import Jsonb
 
 from desk import config
 from desk.data.backfill import heal_since_last
-from desk.data.lighter_rest import LighterRest, percent_to_fraction
+from desk.data.lighter_rest import LighterError, LighterRest, percent_to_fraction
 from desk.data.lighter_ws import STATS_CHANNEL, Connect, LighterWS
 from desk.data.news import run_news_poller
 from desk.data.quality import FeedStatus
 
 log = structlog.get_logger()
+RECOVERABLE = (httpx.HTTPError, ValueError, LighterError, psycopg.Error)
 
 BOOK_CHANNEL = "book_top"
 CANDLES_CHANNEL = "candles_1m"
@@ -84,7 +86,7 @@ async def record_book_top(
     for symbol in symbols:
         try:
             top = await rest.book_top(symbol, cfg["book_levels"], cfg["book_orders_fetch"])
-        except (httpx.HTTPError, ValueError) as exc:
+        except RECOVERABLE as exc:
             log.warning("recorder.book_failed", symbol=symbol, error=type(exc).__name__)
             await status.error(BOOK_CHANNEL, symbol, f"{type(exc).__name__}: {exc}")
             continue
@@ -173,7 +175,7 @@ class Recorder:
         while True:
             try:
                 await action()
-            except (httpx.HTTPError, ValueError) as exc:
+            except RECOVERABLE as exc:
                 log.warning("recorder.loop_failed", action=action.__name__, error=type(exc).__name__)
             await asyncio.sleep(seconds)
 

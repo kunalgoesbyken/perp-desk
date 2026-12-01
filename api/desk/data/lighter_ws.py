@@ -128,8 +128,11 @@ class LighterWS:
             return
         if message.get("type") not in STATS_TYPES:
             return
-        stats = message["market_stats"]
-        symbol = self._markets.get(stats["market_id"])
+        stats = message.get("market_stats")
+        if not isinstance(stats, dict):
+            log.warning("ws.bad_message")
+            return
+        symbol = self._markets.get(stats.get("market_id"))
         if symbol is None:
             return
         await self._status.seen(STATS_CHANNEL, symbol)
