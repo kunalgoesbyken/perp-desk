@@ -28,7 +28,6 @@ class KillReport:
 
 async def _set_killed(conn: AsyncConnection, network: Network, killed: bool, actor: str) -> int:
     async with conn.transaction():
-        await conn.execute("select version from desk.desk_state where network = %s for update", (network,))
         row = await (
             await conn.execute(
                 "update desk.desk_state set killed = %s, version = version + 1, updated_at = now(), "
