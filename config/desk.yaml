@@ -75,8 +75,9 @@ execution:
   cancel_all_max_rounds: 5
   flatten_max_rounds: 3
   partial_close_fraction: 0.5
-  market_slippage_bps: 50
+  market_slippage_bps: 40
   fallback_stop_bps: 100
+  band_margin_bps: 10
 
 paper:
   starting_collateral_usd: 1000

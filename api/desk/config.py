@@ -185,12 +185,25 @@ class ExecutionConfig(Strict):
     partial_close_fraction: Decimal = Field(gt=0, le=1)
     market_slippage_bps: Decimal = Field(ge=0)
     fallback_stop_bps: Decimal = Field(gt=0)
+    band_margin_bps: Decimal = Field(gt=0)
 
     @model_validator(mode="after")
     def resends_stop_before_expiry(self) -> "ExecutionConfig":
         if self.resend_window_s >= self.signed_tx_ttl_s:
             raise ValueError("resend_window_s must be shorter than signed_tx_ttl_s")
         return self
+
+    def check_bands(self, network: str, limits: Limits) -> None:
+        offsets = (
+            ("market_slippage_bps", self.market_slippage_bps, "price_band_bps", limits.price_band_bps),
+            ("fallback_stop_bps", self.fallback_stop_bps, "trigger_band_bps", limits.trigger_band_bps),
+        )
+        for name, offset, band_name, band in offsets:
+            if offset + self.band_margin_bps > Decimal(str(band)):
+                raise ValueError(
+                    f"{name} {offset} plus band_margin_bps {self.band_margin_bps} "
+                    f"exceeds {network} {band_name} {band}"
+                )
 
 
 class PaperMarket(Strict):
@@ -288,7 +301,10 @@ def gate(config_dir: Path = CONFIG_DIR) -> GateConfig:
 
 @cache
 def execution(config_dir: Path = CONFIG_DIR) -> ExecutionConfig:
-    return ExecutionConfig.model_validate(desk(config_dir)["execution"])
+    cfg = ExecutionConfig.model_validate(desk(config_dir)["execution"])
+    for name, net in networks(config_dir).networks.items():
+        cfg.check_bands(name, net.limits)
+    return cfg
 
 
 @cache
