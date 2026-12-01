@@ -1,16 +1,24 @@
+http:
+  timeout_s: 20
+  max_attempts: 3
+
 recorder:
   market_ctx_every_s: 10
   book_top_every_s: 60
   book_levels: 10
   candles_1m_every_s: 300
   ws_ping_s: 50
+  feed_status_every_s: 5
   reconnect_backoff_s: {min: 1, max: 60}
   stale_s: {market_stats: 30, book_top: 180, candles_1m: 900, news: 1800}
 
 backfill:
   days: 30
   intervals: [15m, 1h]
+  recorder_intervals: [1m]
   candles_per_page: 500
+  funding_per_page: 750
+  funding_interval: 1h
   oi_archive_url: https://aws-public-blockchain.s3.us-east-2.amazonaws.com/v1.1/lighter/core/mainnet/open_interest_hourly/date={date}/oi.parquet
 
 news:
