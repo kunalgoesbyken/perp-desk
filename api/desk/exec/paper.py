@@ -68,7 +68,7 @@ class PaperVenue:
 
     async def mark(self, symbol: str) -> Mark | None:
         async with self._pool.connection() as conn:
-            return await latest_mark(conn, self._source, symbol)
+            return await latest_mark(conn, self._source, symbol, self._clock())
 
     async def set_leverage(self, order: ApprovedOrder) -> None:
         request = require_issued(order, self._clock()).order
@@ -190,12 +190,12 @@ class PaperVenue:
         return [store.venue_order(r) for r in rows]
 
     async def positions(self) -> dict[str, VenuePosition]:
-        async with self._state() as (conn, _):
-            return await self._positions(conn)
+        async with self._state() as (conn, now):
+            return await self._positions(conn, now)
 
     async def account(self) -> Account:
-        async with self._state() as (conn, _):
-            positions = await self._positions(conn)
+        async with self._state() as (conn, now):
+            positions = await self._positions(conn, now)
             collateral = (await (await conn.execute("select collateral from paper.account")).fetchone())[
                 "collateral"
             ]
@@ -429,10 +429,10 @@ class PaperVenue:
             (coi, position.symbol, side, base, px, paid, liquidity, ts),
         )
 
-    async def _positions(self, conn: AsyncConnection) -> dict[str, VenuePosition]:
+    async def _positions(self, conn: AsyncConnection, now: datetime) -> dict[str, VenuePosition]:
         result: dict[str, VenuePosition] = {}
         for p in await store.open_positions(conn):
-            mark = await latest_mark(conn, self._source, p.symbol)
+            mark = await latest_mark(conn, self._source, p.symbol, now)
             mmf = self._cfg.markets[p.symbol].maintenance_margin_fraction
             result[p.symbol] = VenuePosition(
                 symbol=p.symbol,
