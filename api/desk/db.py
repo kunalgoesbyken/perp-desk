@@ -35,3 +35,8 @@ async def connect(dsn: str) -> AsyncIterator[AsyncConnection]:
 async def advisory_lock(conn: AsyncConnection, name: str) -> bool:
     row = await (await conn.execute("select pg_try_advisory_lock(hashtext(%s)) as ok", (name,))).fetchone()
     return bool(row["ok"])
+
+
+async def advisory_unlock(conn: AsyncConnection, name: str) -> None:
+    await conn.execute("select pg_advisory_unlock(hashtext(%s))", (name,))
+    await conn.commit()

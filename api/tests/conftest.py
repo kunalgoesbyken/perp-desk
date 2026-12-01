@@ -66,3 +66,16 @@ def llm_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     llm._clients.clear()
     yield
     settings.get.cache_clear()
+
+
+@pytest.fixture
+async def own_dsn(fresh_db_dsn: object) -> str:
+    dsn = fresh_db_dsn()
+    await migrate(dsn)
+    return dsn
+
+
+@pytest.fixture
+async def own_db(own_dsn: str) -> AsyncIterator[psycopg.AsyncConnection]:
+    async with connect(own_dsn) as conn:
+        yield conn
