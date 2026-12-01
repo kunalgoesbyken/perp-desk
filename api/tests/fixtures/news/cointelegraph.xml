@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:wfw="http://wellformedweb.org/CommentAPI/" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:sy="http://purl.org/rss/1.0/modules/syndication/" xmlns:slash="http://purl.org/rss/1.0/modules/slash/">
+  <channel>
+    <title>Cointelegraph.com News</title>
+    <link>https://cointelegraph.com</link>
+    <atom:link href="https://cointelegraph.com/rss" rel="self" type="application/rss+xml"/>
+    <description>Cointelegraph covers fintech, blockchain and Bitcoin bringing you the latest crypto news and analyses on the future of money.</description>
+    <generator>cointelegraph.com</generator>
+    <lastBuildDate>Tue, 01 Dec 2026 12:40:20 +0000</lastBuildDate>
+    <language>en</language>
+    <sy:updatePeriod>hourly</sy:updatePeriod>
+    <sy:updateFrequency>1</sy:updateFrequency>
+    <image>
+      <title>Cointelegraph.com News</title>
+      <link>https://cointelegraph.com</link>
+      <url>https://s3.cointelegraph.com/storage/uploads/view/b9ea15d46738b4df64e6e100ab59b373.png</url>
+      <description>Cointelegraph covers fintech, blockchain and Bitcoin bringing you the latest crypto news and analyses on the future of money.</description>
+    </image>
+    <item>
+      <title>Blockstream researcher expects quantum-safe Bitcoin proposal in 2027</title>
+      <pubDate>Tue, 01 Dec 2026 11:51:15 +0000</pubDate>
+      <atom:updated>Tue, 01 Dec 2026 12:11:42 +0000</atom:updated>
+      <guid isPermaLink="true">https://cointelegraph.com/news/bitcoin-quantum-safe-proposal-2027-blockstream</guid>
+      <link><![CDATA[https://cointelegraph.com/news/bitcoin-quantum-safe-proposal-2027-blockstream?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound]]></link>
+      <description><![CDATA[<p style="float:right; margin:0 0 10px 15px; width:240px;"><img src="https://s3-images.ctmedia.io/media/article-covers/2026/12/01M8RH1MJFYQHTHE7JE2GT9V5T/hi-opvault-explained-how-it-could-enhance-bitcoin-security.jpg" alt="Blockstream researcher expects quantum-safe Bitcoin proposal in 2027" class="type:primaryImage"></p><p>AI is helping researchers develop SHRINCS+, a quantum-resistant signature scheme, while Anthropic’s research draws criticism over its hype.</p>]]></description>
+      <dc:creator>Cointelegraph by Helen Partz</dc:creator>
+      <media:content url="https://s3-images.ctmedia.io/media/article-covers/2026/12/01M8RH1MJFYQHTHE7JE2GT9V5T/hi-opvault-explained-how-it-could-enhance-bitcoin-security.jpg" fileSize="416418" type="image/jpeg" medium="image" height="966" width="1450">
+        <credit>Cointelegraph</credit>
+        <media:credit role="publishing company">Cointelegraph</media:credit>
+      </media:content>
+      <enclosure url="https://s3-images.ctmedia.io/media/article-covers/2026/12/01M8RH1MJFYQHTHE7JE2GT9V5T/hi-opvault-explained-how-it-could-enhance-bitcoin-security.jpg" length="416418" type="image/jpeg"/>
+      <category>Latest News</category>
+    </item><item>
+      <title>Bitcoin price rebounds to $61K after worst monthly loss since June 2022</title>
+      <pubDate>Tue, 01 Dec 2026 10:40:06 +0000</pubDate>
+      <atom:updated>Tue, 01 Dec 2026 10:55:01 +0000</atom:updated>
+      <guid isPermaLink="true">https://cointelegraph.com/markets/bitcoin-price-rebounds-biggest-monthly-loss-june-2022</guid>
+      <link><![CDATA[https://cointelegraph.com/markets/bitcoin-price-rebounds-biggest-monthly-loss-june-2022?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound]]></link>
+      <description><![CDATA[<p style="float:right; margin:0 0 10px 15px; width:240px;"><img src="https://s3-images.ctmedia.io/media/article-covers/2026/12/01M8RGH00KX7X9BMZ6WNKKP3QQ/article-covers-152014-bitcoin-price-2-month-highs-soft-landing-precede-sub-60k-dip-960x640.webp" alt="Bitcoin price rebounds to $61K after worst monthly loss since June 2022" class="type:primaryImage"></p><p>Bitcoin price rose 2.5% on Tuesday as traders awaited Nvidia CEO Jensen Huang’s congressional testimony following a rebound in tech stocks.</p>]]></description>
+      <dc:creator>Cointelegraph by William Suberg</dc:creator>
+      <media:content url="https://s3-images.ctmedia.io/media/article-covers/2026/12/01M8RGH00KX7X9BMZ6WNKKP3QQ/article-covers-152014-bitcoin-price-2-month-highs-soft-landing-precede-sub-60k-dip-960x640.webp" fileSize="115024" type="image/webp" medium="image" height="640" width="960">
+        <credit>Cointelegraph</credit>
+        <media:credit role="publishing company">Cointelegraph</media:credit>
+      </media:content>
+      <enclosure url="https://s3-images.ctmedia.io/media/article-covers/2026/12/01M8RGH00KX7X9BMZ6WNKKP3QQ/article-covers-152014-bitcoin-price-2-month-highs-soft-landing-precede-sub-60k-dip-960x640.webp" length="115024" type="image/webp"/>
+      <category>Markets</category>
+    </item><item>
+      <title>French bank’s $133M hack tops November crypto-linked thefts: PeckShield</title>
+      <pubDate>Tue, 01 Dec 2026 09:49:59 +0000</pubDate>
+      <atom:updated>Tue, 01 Dec 2026 09:56:11 +0000</atom:updated>
+      <guid isPermaLink="true">https://cointelegraph.com/news/french-banks-133m-hack-tops-crypto-theft-charts</guid>
+      <link><![CDATA[https://cointelegraph.com/news/french-banks-133m-hack-tops-crypto-theft-charts?utm_source=rss_feed&utm_medium=rss&utm_campaign=rss_partner_inbound]]></link>
+      <description><![CDATA[<p style="float:right; margin:0 0 10px 15px; width:240px;"><img src="https://s3-images.ctmedia.io/media/article-covers/2026/12/01M8RDHY9PBFVHEQX53A0F3SBP/robber-thief-hacker-dollar-2021.jpg" alt="French bank’s $133M hack tops November crypto-linked thefts: PeckShield" class="type:primaryImage"></p><p>Attackers converted $133 million stolen from Crédit Mutuel Arkéa into crypto, making the bank hack November’s largest crypto-linked theft.</p>]]></description>
+      <dc:creator>Cointelegraph by Zoltan Vardai</dc:creator>
+      <media:content url="https://s3-images.ctmedia.io/media/article-covers/2026/12/01M8RDHY9PBFVHEQX53A0F3SBP/robber-thief-hacker-dollar-2021.jpg" fileSize="575934" type="image/jpeg" medium="image" height="966" width="1450">
+        <credit>Cointelegraph</credit>
+        <media:credit role="publishing company">Cointelegraph</media:credit>
+      </media:content>
+      <enclosure url="https://s3-images.ctmedia.io/media/article-covers/2026/12/01M8RDHY9PBFVHEQX53A0F3SBP/robber-thief-hacker-dollar-2021.jpg" length="575934" type="image/jpeg"/>
+      <category>Latest News</category>
+    </item>
+  </channel>
+</rss>

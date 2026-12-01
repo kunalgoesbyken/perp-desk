@@ -1,0 +1,62 @@
+[
+ {
+  "channel": "market_stats:1",
+  "market_stats": {
+   "symbol": "BTC",
+   "market_id": 1,
+   "index_price": "61243.3",
+   "mark_price": "61222.2",
+   "mid_price": "61227.9",
+   "best_ask_price": "61228.5",
+   "best_bid_price": "61227.3",
+   "open_interest": "125946300.044448",
+   "open_interest_limit": "72057594037927936.000000",
+   "open_interest_usd": "251892600.088896",
+   "funding_clamp_small": "0.0500",
+   "funding_clamp_big": "4.0000",
+   "last_trade_price": "61227.3",
+   "current_funding_rate": "0.0011",
+   "funding_rate": "0.0010",
+   "funding_timestamp": 1796126400000,
+   "daily_base_token_volume": 18471.25996,
+   "daily_quote_token_volume": 1098350700.926238,
+   "daily_price_low": 57842.8,
+   "daily_price_high": 61483.7,
+   "daily_price_change": 3.4905483335953864,
+   "base_interest_rate": "0.0100",
+   "premium": "-0.0408"
+  },
+  "timestamp": 1796129005931,
+  "type": "subscribed/market_stats"
+ },
+ {
+  "channel": "market_stats:1",
+  "market_stats": {
+   "symbol": "BTC",
+   "market_id": 1,
+   "index_price": "61247.6",
+   "mark_price": "61224.5",
+   "mid_price": "61226.6",
+   "best_ask_price": "61228.0",
+   "best_bid_price": "61225.1",
+   "open_interest": "125948333.440365",
+   "open_interest_limit": "72057594037927936.000000",
+   "open_interest_usd": "251896666.880730",
+   "funding_clamp_small": "0.0500",
+   "funding_clamp_big": "4.0000",
+   "last_trade_price": "61229.5",
+   "current_funding_rate": "0.0011",
+   "funding_rate": "0.0010",
+   "funding_timestamp": 1796126400000,
+   "daily_base_token_volume": 18471.25996,
+   "daily_quote_token_volume": 1098350700.926238,
+   "daily_price_low": 57842.8,
+   "daily_price_high": 61483.7,
+   "daily_price_change": 3.4905483335953864,
+   "base_interest_rate": "0.0100",
+   "premium": "-0.0408"
+  },
+  "timestamp": 1796129006743,
+  "type": "update/market_stats"
+ }
+]
