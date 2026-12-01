@@ -142,10 +142,10 @@ class LighterRest:
     async def aclose(self) -> None:
         await self._client.aclose()
 
-    async def _get(self, path: str, params: dict | None = None, *, priority: bool = False) -> dict:
+    async def _get(self, path: str, params: dict | None = None) -> dict:
         for attempt in range(1, self._max_attempts + 1):
             last = attempt == self._max_attempts
-            await self._limiter.acquire(priority=priority)
+            await self._limiter.acquire()
             started = time.perf_counter()
             try:
                 resp = await self._client.get(path, params=params)
@@ -171,8 +171,8 @@ class LighterRest:
             return body
         raise AssertionError("unreachable")
 
-    async def market_details(self, *, priority: bool = False) -> dict[str, MarketDetails]:
-        body = await self._get("/api/v1/orderBookDetails", priority=priority)
+    async def market_details(self) -> dict[str, MarketDetails]:
+        body = await self._get("/api/v1/orderBookDetails")
         details = {
             m["symbol"]: MarketDetails(
                 symbol=m["symbol"],
@@ -195,9 +195,7 @@ class LighterRest:
             raise LighterError(f"no perp market named {symbol}")
         return self._ids[symbol]
 
-    async def candles(
-        self, symbol: str, interval: str, start: datetime, end: datetime, *, priority: bool = False
-    ) -> list[CandleRow]:
+    async def candles(self, symbol: str, interval: str, start: datetime, end: datetime) -> list[CandleRow]:
         params = {
             "market_id": await self.market_id(symbol),
             "resolution": interval,
@@ -205,7 +203,7 @@ class LighterRest:
             "end_timestamp": _ms(end) + END_PAD_MS,
             "count_back": 0,
         }
-        body = await self._get("/api/v1/candles", params, priority=priority)
+        body = await self._get("/api/v1/candles", params)
         step = interval_delta(interval)
         return [
             CandleRow(
@@ -223,9 +221,7 @@ class LighterRest:
             for c in sorted(body["c"], key=lambda c: c["t"])
         ]
 
-    async def fundings(
-        self, symbol: str, interval: str, start: datetime, end: datetime, *, priority: bool = False
-    ) -> list[FundingRow]:
+    async def fundings(self, symbol: str, interval: str, start: datetime, end: datetime) -> list[FundingRow]:
         params = {
             "market_id": await self.market_id(symbol),
             "resolution": interval,
@@ -233,7 +229,7 @@ class LighterRest:
             "end_timestamp": int(end.timestamp()) + END_PAD_MS // 1000,
             "count_back": 0,
         }
-        body = await self._get("/api/v1/fundings", params, priority=priority)
+        body = await self._get("/api/v1/fundings", params)
         return [
             FundingRow(
                 symbol=symbol,
@@ -243,11 +239,9 @@ class LighterRest:
             for f in sorted(body["fundings"], key=lambda f: f["timestamp"])
         ]
 
-    async def book_top(
-        self, symbol: str, levels: int, fetch_orders: int, *, priority: bool = False
-    ) -> BookTop:
+    async def book_top(self, symbol: str, levels: int, fetch_orders: int) -> BookTop:
         params = {"market_id": await self.market_id(symbol), "limit": fetch_orders}
-        body = await self._get("/api/v1/orderBookOrders", params, priority=priority)
+        body = await self._get("/api/v1/orderBookOrders", params)
         bids = _levels(body["bids"], levels, descending=True)
         asks = _levels(body["asks"], levels, descending=False)
         if not bids or not asks:
