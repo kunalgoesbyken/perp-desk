@@ -47,6 +47,16 @@ class UnknownOrder(LookupError):
     pass
 
 
+async def _event(
+    conn: AsyncConnection, order_id: UUID, from_state: str, to_state: str, source: str, details: dict
+) -> None:
+    await conn.execute(
+        "insert into desk.order_events (order_id, from_state, to_state, source, details) "
+        "values (%s, %s, %s, %s, %s)",
+        (order_id, from_state, to_state, source, Jsonb(details)),
+    )
+
+
 async def _apply(
     conn: AsyncConnection,
     row: dict,
@@ -71,11 +81,7 @@ async def _apply(
         sql.SQL("update desk.orders set {}, updated_at = now() where id = %s").format(columns),
         (*values.values(), row["id"]),
     )
-    await conn.execute(
-        "insert into desk.order_events (order_id, from_state, to_state, source, details) "
-        "values (%s, %s, %s, %s, %s)",
-        (row["id"], from_state, to_state, source, Jsonb(details or {})),
-    )
+    await _event(conn, row["id"], from_state, to_state, source, details or {})
 
 
 async def transition(
@@ -113,11 +119,8 @@ async def claim_approval(
         ).fetchone()
         if row is None:
             return False
-        await conn.execute(
-            "insert into desk.order_events (order_id, from_state, to_state, source, details) "
-            "values (%s, 'checked', 'checked', %s, %s)",
-            (order_id, f"approval:{actor}", Jsonb({"approval_status": "approved"})),
-        )
+        approved = {"approval_status": "approved"}
+        await _event(conn, order_id, "checked", "checked", f"approval:{actor}", approved)
         return True
 
 
