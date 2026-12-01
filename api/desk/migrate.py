@@ -16,13 +16,13 @@ async def migrate(dsn: str, migrations_dir: Path = MIGRATIONS_DIR) -> list[str]:
     files = _files(migrations_dir)
     applied_now: list[str] = []
     async with connect(dsn) as conn:
+        await conn.set_autocommit(True)
         await conn.execute("select pg_advisory_lock(hashtext('desk.migrate'))")
         try:
             await conn.execute(
                 "create table if not exists public.schema_migrations "
                 "(name text primary key, applied_at timestamptz not null default now())"
             )
-            await conn.commit()
             done = {
                 r["name"]
                 for r in await (await conn.execute("select name from public.schema_migrations")).fetchall()
@@ -37,5 +37,4 @@ async def migrate(dsn: str, migrations_dir: Path = MIGRATIONS_DIR) -> list[str]:
                 log.info("migration.applied", name=name)
         finally:
             await conn.execute("select pg_advisory_unlock(hashtext('desk.migrate'))")
-            await conn.commit()
     return applied_now
