@@ -6,17 +6,15 @@ import pytest
 from gate_support import NOW, D, ctx, order, protective_order
 
 from desk.risk.gate import (
-    Approval,
     ApprovalRequired,
     ApprovedOrder,
-    CheckResult,
     GateRejected,
     GateResult,
-    Position,
     ProtectiveOrder,
     approve,
     check,
 )
+from desk.risk.models import Approval, CheckResult, Position
 
 AUTO = {"mode": "auto"}
 HELD = (Position(symbol="BTC", base=D("0.002")),)

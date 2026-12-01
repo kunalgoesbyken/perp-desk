@@ -1,7 +1,8 @@
 import pytest
 from gate_support import D, ctx, order, protective_order, reduce_order
 
-from desk.risk.gate import Position, check
+from desk.risk.gate import check
+from desk.risk.models import Position
 
 LONG = (Position(symbol="BTC", base=D("0.002")),)
 

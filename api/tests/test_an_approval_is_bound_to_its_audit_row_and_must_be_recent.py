@@ -4,7 +4,8 @@ import pytest
 from gate_support import NOW, ctx, order
 
 from desk import config
-from desk.risk.gate import Approval, ApprovalInvalid, approve, check
+from desk.risk.gate import ApprovalInvalid, approve, check
+from desk.risk.models import Approval
 
 AUDIT = 41
 

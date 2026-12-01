@@ -1,7 +1,8 @@
 import pytest
 from gate_support import D, ctx, order
 
-from desk.risk.gate import OpenOrder, Position, check
+from desk.risk.gate import check
+from desk.risk.models import OpenOrder, Position
 
 
 def _failed(result) -> list[str]:

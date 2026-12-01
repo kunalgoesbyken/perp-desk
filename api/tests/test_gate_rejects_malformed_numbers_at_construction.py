@@ -2,7 +2,7 @@ import pytest
 from gate_support import D, ctx, order
 from pydantic import ValidationError
 
-from desk.risk.gate import OpenOrder, Position
+from desk.risk.models import OpenOrder, Position
 
 
 @pytest.mark.parametrize("field", ["size", "price", "leverage", "stop_loss"])

@@ -2,7 +2,8 @@ import pytest
 from gate_support import NOW, D, ctx, order, protective_order
 from pydantic import ValidationError
 
-from desk.risk.gate import GateRejected, Position, ProtectiveOrder, check
+from desk.risk.gate import GateRejected, ProtectiveOrder, check
+from desk.risk.models import Position
 
 HELD = (Position(symbol="BTC", base=D("0.002")),)
 

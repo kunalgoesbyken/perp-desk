@@ -4,7 +4,8 @@ import psycopg
 import pytest
 from gate_support import D, ctx, order, protective_order
 
-from desk.risk.gate import Position, check, record
+from desk.risk.gate import check, record
+from desk.risk.models import Position
 
 
 async def test_a_passing_check_is_written_with_every_check_and_its_order_class(db) -> None:

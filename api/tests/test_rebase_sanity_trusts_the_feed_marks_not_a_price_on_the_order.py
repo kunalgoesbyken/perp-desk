@@ -2,7 +2,8 @@ import pytest
 from gate_support import D, ctx, order
 from pydantic import ValidationError
 
-from desk.risk.gate import GateContext, check
+from desk.risk.gate import check
+from desk.risk.models import GateContext
 
 
 def _failed(result) -> list[str]:
@@ -56,7 +57,7 @@ def test_moving_the_order_price_cannot_hide_a_drifted_reference() -> None:
 def test_reduce_only_orders_do_not_need_a_reference_mark() -> None:
     from gate_support import reduce_order
 
-    from desk.risk.gate import Position
+    from desk.risk.models import Position
 
     held = (Position(symbol="BTC", base=D("0.002")),)
     result = check(reduce_order(size=D("0.001")), ctx(positions=held, ref_marks={}))

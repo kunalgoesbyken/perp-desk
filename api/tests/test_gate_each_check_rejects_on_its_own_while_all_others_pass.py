@@ -1,7 +1,8 @@
 import pytest
 from gate_support import CHECK_NAMES, D, ctx, order, reduce_order
 
-from desk.risk.gate import Position, check
+from desk.risk.gate import check
+from desk.risk.models import Position
 
 CASES = [
     ("kill_switch", {}, {"killed": True}),

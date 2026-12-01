@@ -4,7 +4,8 @@ import pytest
 from gate_support import NOW, D, ctx, order, protective_order
 
 from desk import config
-from desk.risk.gate import Position, ProtectiveOrder, approve, check
+from desk.risk.gate import ProtectiveOrder, approve, check
+from desk.risk.models import Position
 
 
 def _approved(ttl: int | None = None):

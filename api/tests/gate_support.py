@@ -4,7 +4,7 @@ from decimal import Decimal
 from support import BTC, ETH, SOL
 
 from desk import config
-from desk.risk.gate import GateContext, OrderRequest
+from desk.risk.models import GateContext, OrderRequest
 
 D = Decimal
 NOW = datetime(2026, 12, 1, 12, 0, tzinfo=UTC)
