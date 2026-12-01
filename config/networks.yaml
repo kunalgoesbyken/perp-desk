@@ -1,0 +1,65 @@
+symbols: [BTC, ETH, SOL]
+reference_network: mainnet
+
+venues:
+  mainnet:
+    rest_url: https://mainnet.zklighter.elliot.ai
+    ws_url: wss://mainnet.zklighter.elliot.ai/stream
+    chain_id: 304
+  testnet:
+    rest_url: https://api.testnet.lighter.xyz
+    ws_url: wss://api.testnet.lighter.xyz/stream
+    chain_id: 300
+
+rest:
+  requests_per_min: 45
+  cooldown_s: 60
+
+networks:
+  paper:
+    venue: paper
+    price_source: mainnet
+    service_api_key_index: null
+    cli_api_key_index: null
+    limits: &default_limits
+      symbol_allowlist: [BTC, ETH, SOL]
+      max_order_notional_usd: 500
+      max_position_usd_per_symbol: 1000
+      max_total_exposure_usd: 2000
+      max_leverage: 3
+      max_daily_loss_usd: 150
+      price_band_bps: 150
+      rebase_max_bps: 100
+      ref_mark_max_age_s: 30
+      stale_mark_s: 15
+      min_notional_usd: 30
+      chop_size_cap: {threshold: 70, multiplier: 0.5}
+      approval_ttl_s: 900
+      approved_order_ttl_s: 30
+  testnet:
+    venue: lighter
+    price_source: testnet
+    service_api_key_index: 4
+    cli_api_key_index: 5
+    limits: *default_limits
+  mainnet:
+    venue: lighter
+    price_source: mainnet
+    service_api_key_index: 4
+    cli_api_key_index: 5
+    force_approval: true
+    limits:
+      symbol_allowlist: [BTC, ETH]
+      max_order_notional_usd: 50
+      max_position_usd_per_symbol: 100
+      max_total_exposure_usd: 150
+      max_leverage: 2
+      max_daily_loss_usd: 25
+      price_band_bps: 50
+      rebase_max_bps: 0
+      ref_mark_max_age_s: 10
+      stale_mark_s: 5
+      min_notional_usd: 30
+      chop_size_cap: {threshold: 70, multiplier: 0.5}
+      approval_ttl_s: 300
+      approved_order_ttl_s: 30

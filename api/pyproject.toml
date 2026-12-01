@@ -1,0 +1,63 @@
+[project]
+name = "desk"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "fastapi>=0.120",
+  "uvicorn[standard]>=0.38",
+  "sse-starlette>=3.0",
+  "psycopg[binary,pool]>=3.2",
+  "pydantic>=2.11",
+  "pydantic-settings>=2.10",
+  "pyyaml>=6.0",
+  "structlog>=25.4",
+  "typer>=0.19",
+  "httpx>=0.28",
+  "websockets>=15.0",
+  "tenacity>=9.1",
+  "openai>=2.0",
+  "langgraph>=1.0",
+  "feedparser>=6.0",
+  "argon2-cffi>=25.1",
+  "itsdangerous>=2.2",
+  "lighter-sdk==1.2.0",
+]
+
+[project.optional-dependencies]
+sync = ["pyarrow>=21.0"]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.4",
+  "pytest-asyncio>=1.2",
+  "hypothesis>=6.140",
+  "respx>=0.22",
+  "ruff>=0.13",
+]
+
+[project.scripts]
+desk = "desk.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["desk"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S", "SIM"]
+ignore = ["S101", "S311"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S105", "S106"]

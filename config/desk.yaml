@@ -1,0 +1,62 @@
+recorder:
+  market_ctx_every_s: 10
+  book_top_every_s: 60
+  book_levels: 10
+  candles_1m_every_s: 300
+  ws_ping_s: 50
+  reconnect_backoff_s: {min: 1, max: 60}
+  stale_s: {market_stats: 30, book_top: 180, candles_1m: 900, news: 1800}
+
+backfill:
+  days: 30
+  intervals: [15m, 1h]
+  candles_per_page: 500
+  oi_archive_url: https://aws-public-blockchain.s3.us-east-2.amazonaws.com/v1.1/lighter/core/mainnet/open_interest_hourly/date={date}/oi.parquet
+
+news:
+  poll_every_s: 300
+  feeds:
+    coindesk: https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml
+    cointelegraph: https://cointelegraph.com/rss
+  fear_greed_url: https://api.alternative.me/fng/?limit=0
+
+retention:
+  market_ctx_full_days: 3
+  book_top_days: 7
+  run_reads_days: 30
+  db_size_alert_mb: 400
+
+pipeline:
+  max_debate_rounds: 2
+  debate_min_shift: 0.1
+  none_max_conviction: 0.35
+  live_max_age_s: 120
+  max_failed_analysts: 1
+
+chop:
+  window_days: 30
+  funding_extreme_floor: 0.6
+  funding_extreme_span: 0.35
+  oi_lookback_h: 24
+  oi_rise_full: 0.08
+  min_coverage: 0.9
+
+scoring:
+  every_s: 900
+  horizon_h: 4
+  fee_bps: {maker: 0, taker: 0}
+  no_trade_threshold_bps: 10
+
+execution:
+  watchdog_every_s: 10
+  watchdog_max_failures: 2
+  stop_rearm_days: 28
+  signed_tx_ttl_s: 540
+  partial_close_fraction: 0.5
+
+chat:
+  action_ttl_s: 300
+
+alerts:
+  send_every_s: 5
+  max_attempts: 5

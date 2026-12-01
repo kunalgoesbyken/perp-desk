@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+*.pem
+secrets/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+node_modules/
+web/.next/
+web/out/
+api/desk/web/static/
+.build/

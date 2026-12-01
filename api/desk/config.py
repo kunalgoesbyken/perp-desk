@@ -1,0 +1,143 @@
+from functools import cache
+from pathlib import Path
+from typing import Literal
+
+import yaml
+from pydantic import BaseModel, ConfigDict, model_validator
+
+CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
+
+Network = Literal["paper", "testnet", "mainnet"]
+SourceNetwork = Literal["mainnet", "testnet"]
+
+
+class Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class VenueEndpoints(Strict):
+    rest_url: str
+    ws_url: str
+    chain_id: int
+
+
+class ChopCap(Strict):
+    threshold: float
+    multiplier: float
+
+
+class Limits(Strict):
+    symbol_allowlist: tuple[str, ...]
+    max_order_notional_usd: float
+    max_position_usd_per_symbol: float
+    max_total_exposure_usd: float
+    max_leverage: float
+    max_daily_loss_usd: float
+    price_band_bps: float
+    rebase_max_bps: float
+    ref_mark_max_age_s: float
+    stale_mark_s: float
+    min_notional_usd: float
+    chop_size_cap: ChopCap
+    approval_ttl_s: int
+    approved_order_ttl_s: int
+
+
+class NetworkConfig(Strict):
+    venue: Literal["paper", "lighter"]
+    price_source: SourceNetwork
+    service_api_key_index: int | None
+    cli_api_key_index: int | None
+    force_approval: bool = False
+    limits: Limits
+
+
+class RestConfig(Strict):
+    requests_per_min: int
+    cooldown_s: float
+
+
+class NetworksFile(Strict):
+    symbols: tuple[str, ...]
+    reference_network: SourceNetwork
+    venues: dict[SourceNetwork, VenueEndpoints]
+    rest: RestConfig
+    networks: dict[Network, NetworkConfig]
+
+    @model_validator(mode="after")
+    def allowlists_use_known_symbols(self) -> "NetworksFile":
+        for name, net in self.networks.items():
+            unknown = set(net.limits.symbol_allowlist) - set(self.symbols)
+            if unknown:
+                raise ValueError(f"{name}: unknown symbols in allowlist {sorted(unknown)}")
+        return self
+
+
+class Prices(Strict):
+    input_per_m: float
+    output_per_m: float
+
+
+class Provider(Strict):
+    base_url: str
+    api_key_env: str
+
+
+class ModelEntry(Strict):
+    provider: str
+    output_mode: Literal["json_schema", "json_object", "prompted"]
+    tool_calling: Literal["native", "json"]
+    rpm: int
+    prices: Prices
+    extra_body: dict = {}
+
+
+class Budget(Strict):
+    max_tokens_per_run: int
+    max_usd_per_run: float
+
+
+class Profile(Strict):
+    default: str
+    fallbacks: tuple[str, ...]
+    roles: dict[str, str]
+    budget: Budget
+
+    def chain(self, role: str) -> tuple[str, ...]:
+        return (self.roles.get(role, self.default), *self.fallbacks)
+
+
+class ModelsFile(Strict):
+    providers: dict[str, Provider]
+    models: dict[str, ModelEntry]
+    profiles: dict[str, Profile]
+
+    @model_validator(mode="after")
+    def references_resolve(self) -> "ModelsFile":
+        for name, model in self.models.items():
+            if model.provider not in self.providers:
+                raise ValueError(f"model {name}: unknown provider {model.provider}")
+        for pname, profile in self.profiles.items():
+            for model in {*profile.roles.values(), profile.default, *profile.fallbacks}:
+                if model not in self.models:
+                    raise ValueError(f"profile {pname}: model {model} has no entry or price")
+        return self
+
+
+def _read(name: str, config_dir: Path) -> dict:
+    return yaml.safe_load((config_dir / name).read_text(encoding="utf-8"))
+
+
+@cache
+def networks(config_dir: Path = CONFIG_DIR) -> NetworksFile:
+    return NetworksFile.model_validate(_read("networks.yaml", config_dir))
+
+
+@cache
+def models(config_dir: Path = CONFIG_DIR) -> ModelsFile:
+    return ModelsFile.model_validate(_read("models.yaml", config_dir))
+
+
+@cache
+def desk(config_dir: Path = CONFIG_DIR) -> dict:
+    return _read("desk.yaml", config_dir)
