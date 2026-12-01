@@ -7,7 +7,7 @@ import structlog
 MASK = "***"
 
 
-def redactor(secrets: Iterable[str]) -> Callable:
+def scrubber(secrets: Iterable[str]) -> Callable[[object], object]:
     values = sorted({s for s in secrets if s}, key=len, reverse=True)
 
     def scrub(value: object) -> object:
@@ -20,6 +20,12 @@ def redactor(secrets: Iterable[str]) -> Callable:
         if isinstance(value, list | tuple):
             return type(value)(scrub(v) for v in value)
         return value
+
+    return scrub
+
+
+def redactor(secrets: Iterable[str]) -> Callable:
+    scrub = scrubber(secrets)
 
     def processor(_logger: object, _name: str, event: dict) -> dict:
         return scrub(event)

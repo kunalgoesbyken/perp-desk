@@ -242,11 +242,6 @@ class _Call:
         )
 
 
-def _scrubber(secrets: list[str]) -> Callable[[object], object]:
-    processor = obs.redactor(secrets)
-    return lambda value: processor(None, "", {"v": value})["v"]
-
-
 async def _request(
     call: _Call, name: str, entry: ModelEntry, provider: Provider, key: str, thread: list[dict], extra: dict
 ) -> _Completion:
@@ -342,7 +337,7 @@ async def structured[T: BaseModel](
     for name in chain:
         price_for(models, name)
         keys[name] = _api_key(models.providers[models.models[name].provider], ctx.profile)
-    call = _Call(ctx=ctx, schema=schema, scrub=_scrubber([*ctx.secrets, *keys.values()]))
+    call = _Call(ctx=ctx, schema=schema, scrub=obs.scrubber([*ctx.secrets, *keys.values()]))
     for name in chain:
         value = await _try_model(call, name, keys[name], messages)
         if value is not None:
