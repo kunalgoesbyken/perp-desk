@@ -13,7 +13,6 @@ from desk.util import to_ms
 
 log = structlog.get_logger()
 
-THROTTLED = frozenset({405, 429})
 PERCENT = Decimal(100)
 UNIT_SECONDS = {"m": 60, "h": 3600}
 SHORT, LONG = "short", "long"
@@ -140,6 +139,7 @@ class LighterRest:
         await self._client.aclose()
 
     async def _get(self, path: str, params: dict | None = None) -> dict:
+        codes = config.lighter_codes()
         for attempt in range(1, self._max_attempts + 1):
             last = attempt == self._max_attempts
             await self._limiter.acquire()
@@ -157,13 +157,13 @@ class LighterRest:
                 status=resp.status_code,
                 ms=to_ms(time.perf_counter() - started),
             )
-            if resp.status_code in THROTTLED:
+            if resp.status_code in codes.throttled_http:
                 self._limiter.cooldown()
-            if (resp.status_code in THROTTLED or resp.status_code >= 500) and not last:
+            if (resp.status_code in codes.throttled_http or resp.status_code >= 500) and not last:
                 continue
             resp.raise_for_status()
             body = json.loads(resp.content, parse_float=Decimal)
-            if body.get("code", 200) != 200:
+            if body.get("code", codes.ok_code) != codes.ok_code:
                 raise LighterError(f"{path}: {body}")
             return body
         raise AssertionError("unreachable")

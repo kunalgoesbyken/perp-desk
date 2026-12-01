@@ -1,0 +1,123 @@
+ok_code: 200
+throttled_http: [405, 429]
+unlisted: unknown
+
+tx_status:
+  0: failed
+  1: pending
+  2: executed
+  3: pending
+
+codes:
+  20001: {outcome: rejected, reason: invalid_param}
+  20008: {outcome: rejected, reason: inactive_order_book}
+  20011: {outcome: expired, reason: invalid_expired_time}
+
+  21100: {outcome: rejected, reason: account_not_found}
+  21101: {outcome: rejected, reason: account_nonce_not_found}
+  21102: {outcome: rejected, reason: invalid_account_index}
+  21104: {outcome: invalid_nonce, reason: invalid_nonce}
+  21105: {outcome: invalid_nonce, reason: batch_nonce_not_increasing}
+  21107: {outcome: rejected, reason: invalid_account}
+  21108: {outcome: rejected, reason: invalid_public_key}
+  21109: {outcome: rejected, reason: api_key_not_found}
+  21110: {outcome: rejected, reason: invalid_api_key_index}
+  21111: {outcome: rejected, reason: pre_liquidation}
+  21112: {outcome: rejected, reason: account_in_liquidation}
+  21113: {outcome: rejected, reason: invalid_initial_margin_fraction}
+  21120: {outcome: rejected, reason: invalid_signature}
+  21122: {outcome: rejected, reason: dead_mans_switch_should_trigger}
+  21132: {outcome: rejected, reason: margin_mode_change_with_open_position}
+  21133: {outcome: rejected, reason: leverage_change_rejected}
+  21136: {outcome: rejected, reason: public_key_needs_sdk_update}
+  21163: {outcome: rejected, reason: margin_mode_not_allowed_on_market}
+  21301: {outcome: rejected, reason: not_enough_collateral}
+
+  21500: {outcome: unknown, reason: tx_not_found}
+  21501: {outcome: rejected, reason: invalid_tx_info}
+  21502: {outcome: rejected, reason: marshal_tx_failed}
+  21505: {outcome: rejected, reason: unsupported_tx_type}
+  21506: {outcome: rate_limited, reason: too_many_pending_txs}
+  21507: {outcome: rejected, reason: below_maintenance_margin}
+  21508: {outcome: rejected, reason: below_initial_margin}
+  21511: {outcome: rejected, reason: invalid_tx_type_for_account}
+  21515: {outcome: rejected, reason: tx_not_allowed}
+  21518: {outcome: rejected, reason: invalid_tx_attributes}
+
+  21600: {outcome: rejected, reason: not_an_active_limit_order}
+  21601: {outcome: rejected, reason: order_book_full}
+  21602: {outcome: rejected, reason: invalid_market_index}
+  21603: {outcome: rejected, reason: invalid_min_amounts_for_market}
+  21605: {outcome: rejected, reason: invalid_market_status}
+  21613: {outcome: rejected, reason: invalid_margin_mode}
+  21614: {outcome: rejected, reason: no_position_found}
+  21618: {outcome: rejected, reason: invalid_order_type_for_market}
+  21621: {outcome: rejected, reason: invalid_perps_market_index}
+  21638: {outcome: rejected, reason: order_book_frozen}
+
+  21700: {outcome: rejected, reason: invalid_order_index}
+  21701: {outcome: rejected, reason: invalid_base_amount}
+  21702: {outcome: rejected, reason: invalid_price}
+  21703: {outcome: rejected, reason: invalid_is_ask}
+  21704: {outcome: rejected, reason: invalid_order_type}
+  21705: {outcome: rejected, reason: invalid_time_in_force}
+  21706: {outcome: rejected, reason: invalid_order_amount}
+  21707: {outcome: rejected, reason: not_order_owner}
+  21708: {outcome: rejected, reason: empty_order}
+  21709: {outcome: rejected, reason: inactive_order}
+  21710: {outcome: rejected, reason: unsupported_order_type}
+  21711: {outcome: rejected, reason: invalid_order_expiry}
+  21712: {outcome: rejected, reason: queued_cancel_all}
+  21713: {outcome: rejected, reason: invalid_cancel_all_time_in_force}
+  21714: {outcome: rejected, reason: invalid_cancel_all_time}
+  21715: {outcome: rejected, reason: not_an_active_order}
+  21716: {outcome: rejected, reason: order_not_expired}
+  21717: {outcome: rejected, reason: max_active_orders}
+  21718: {outcome: rejected, reason: max_active_orders_per_market}
+  21719: {outcome: rejected, reason: max_pending_orders}
+  21720: {outcome: rejected, reason: max_pending_orders_per_market}
+  21721: {outcome: rejected, reason: max_twap_orders}
+  21722: {outcome: rejected, reason: max_conditional_orders}
+  21723: {outcome: rejected, reason: invalid_account_health}
+  21724: {outcome: rejected, reason: invalid_liquidation_size}
+  21725: {outcome: rejected, reason: invalid_liquidation_price}
+  21726: {outcome: rejected, reason: insurance_fund_partial_liquidation}
+  21727: {outcome: rejected, reason: invalid_client_order_index}
+  21728: {outcome: rejected, reason: client_order_index_exists}
+  21729: {outcome: rejected, reason: invalid_trigger_price}
+  21733: {outcome: rejected, reason: fat_finger_price}
+  21734: {outcome: rejected, reason: price_too_far_from_mark}
+  21735: {outcome: rejected, reason: price_too_far_from_trigger}
+  21736: {outcome: rejected, reason: invalid_trigger_status}
+  21737: {outcome: rejected, reason: invalid_order_status}
+  21738: {outcome: rejected, reason: invalid_reduce_only_direction}
+  21739: {outcome: rejected, reason: not_enough_order_margin}
+  21740: {outcome: rejected, reason: invalid_reduce_only_mode}
+  21741: {outcome: rejected, reason: invalid_grouping_type}
+  21742: {outcome: rejected, reason: invalid_order_group_size}
+  21743: {outcome: rejected, reason: invalid_order_info}
+  21744: {outcome: rejected, reason: pool_in_spot_market}
+  21745: {outcome: rejected, reason: l1_order_not_perps}
+  21747: {outcome: rejected, reason: pool_in_isolated_only_market}
+  21748: {outcome: rejected, reason: margin_mode_conflicts_with_market}
+  21751: {outcome: rejected, reason: stale_order_version}
+  21752: {outcome: rejected, reason: pool_in_binary_options_market}
+  21753: {outcome: rejected, reason: price_too_far_from_index}
+
+  23000: {outcome: rate_limited, reason: too_many_requests}
+  23001: {outcome: rate_limited, reason: too_many_subscriptions}
+  23002: {outcome: rate_limited, reason: too_many_different_accounts}
+  23003: {outcome: rate_limited, reason: too_many_connections}
+  23100: {outcome: rejected, reason: permission_forbidden}
+  23201: {outcome: unknown, reason: undocumented_23201}
+
+  29404: {outcome: unknown, reason: not_found}
+  29500: {outcome: unknown, reason: internal_server_error}
+
+  52001: {outcome: rejected, reason: api_use_blocked}
+  52002: {outcome: rejected, reason: standard_limit_reduce_only}
+
+  71001: {outcome: rejected, reason: api_key_expired}
+  71002: {outcome: rejected, reason: api_key_market_not_allowed}
+  71003: {outcome: rejected, reason: api_key_whitelist_markets_only}
+  71006: {outcome: rejected, reason: api_key_ip_not_allowed}

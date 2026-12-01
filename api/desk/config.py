@@ -10,6 +10,8 @@ CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
 Network = Literal["paper", "testnet", "mainnet"]
 SourceNetwork = Literal["mainnet", "testnet"]
+LighterOutcome = Literal["accepted", "rejected", "invalid_nonce", "rate_limited", "expired", "unknown"]
+TxState = Literal["unknown", "pending", "executed", "failed"]
 
 
 class Strict(BaseModel):
@@ -216,6 +218,28 @@ class MainnetLockConfig(Strict):
     phrase: str = Field(min_length=8)
 
 
+class LighterCode(Strict):
+    outcome: LighterOutcome
+    reason: str = Field(min_length=1)
+
+
+class LighterCodesFile(Strict):
+    ok_code: int
+    throttled_http: frozenset[int]
+    unlisted: LighterOutcome
+    tx_status: dict[int, TxState]
+    codes: dict[int, LighterCode]
+
+    @model_validator(mode="after")
+    def errors_never_read_as_success(self) -> "LighterCodesFile":
+        if self.ok_code in self.codes:
+            raise ValueError(f"ok_code {self.ok_code} must not be listed under codes")
+        accepted = sorted(code for code, entry in self.codes.items() if entry.outcome == "accepted")
+        if accepted or self.unlisted == "accepted":
+            raise ValueError(f"only ok_code may map to accepted, got {accepted or 'unlisted'}")
+        return self
+
+
 def _read(name: str, config_dir: Path) -> dict:
     return yaml.safe_load((config_dir / name).read_text(encoding="utf-8"))
 
@@ -233,6 +257,11 @@ def models(config_dir: Path = CONFIG_DIR) -> ModelsFile:
 @cache
 def desk(config_dir: Path = CONFIG_DIR) -> dict:
     return _read("desk.yaml", config_dir)
+
+
+@cache
+def lighter_codes(config_dir: Path = CONFIG_DIR) -> LighterCodesFile:
+    return LighterCodesFile.model_validate(_read("lighter_codes.yaml", config_dir))
 
 
 @cache
