@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import cache
 from pathlib import Path
 from typing import Literal
@@ -135,6 +136,33 @@ class ModelsFile(Strict):
         return self
 
 
+class ChopConfig(Strict):
+    window_days: int
+    funding_extreme_floor: Decimal
+    funding_extreme_span: Decimal
+    oi_lookback_h: int
+    oi_rise_full: Decimal
+    min_coverage: Decimal
+    max_lag_h: int
+
+
+class FeeBps(Strict):
+    maker: Decimal
+    taker: Decimal
+
+
+class ScoringConfig(Strict):
+    every_s: int
+    horizon_h: int
+    fee_bps: FeeBps
+    no_trade_threshold_bps: Decimal
+
+
+class AnchorsConfig(Strict):
+    stop_atr_min: Decimal
+    stop_atr_max: Decimal
+
+
 def _read(name: str, config_dir: Path) -> dict:
     return yaml.safe_load((config_dir / name).read_text(encoding="utf-8"))
 
@@ -152,3 +180,18 @@ def models(config_dir: Path = CONFIG_DIR) -> ModelsFile:
 @cache
 def desk(config_dir: Path = CONFIG_DIR) -> dict:
     return _read("desk.yaml", config_dir)
+
+
+@cache
+def chop(config_dir: Path = CONFIG_DIR) -> ChopConfig:
+    return ChopConfig.model_validate(desk(config_dir)["chop"])
+
+
+@cache
+def scoring(config_dir: Path = CONFIG_DIR) -> ScoringConfig:
+    return ScoringConfig.model_validate(desk(config_dir)["scoring"])
+
+
+@cache
+def anchors(config_dir: Path = CONFIG_DIR) -> AnchorsConfig:
+    return AnchorsConfig.model_validate(desk(config_dir)["anchors"])

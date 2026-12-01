@@ -40,6 +40,11 @@ chop:
   oi_lookback_h: 24
   oi_rise_full: 0.08
   min_coverage: 0.9
+  max_lag_h: 2
+
+anchors:
+  stop_atr_min: 0.5
+  stop_atr_max: 4
 
 scoring:
   every_s: 900
