@@ -50,6 +50,11 @@ def _unacked(tx: SignedTx, order: OrderRef, state: str, resends: int) -> Submitt
 
 class Executor:
     def __init__(self, conn: AsyncConnection, venue: Venue, clock: Callable[[], datetime] = utcnow) -> None:
+        if not conn.autocommit:
+            raise ValueError(
+                "the executor needs an autocommit connection: inside an open transaction every "
+                "transaction block is a savepoint, nothing commits and now() stays frozen"
+            )
         self.conn = conn
         self.venue = venue
         self.network = venue.network
