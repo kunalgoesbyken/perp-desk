@@ -2,11 +2,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
+from itertools import pairwise
 from typing import Literal
 
-from desk.agents.intent import OrderIntent
+from desk.agents.intent import OrderIntent, Side, Tif
 from desk.config import ScoringConfig
-from desk.exec.units import Side
 
 BPS = Decimal(10_000)
 ZERO = Decimal(0)
@@ -29,7 +29,7 @@ class Candle:
 class Plan:
     side: Side
     order_type: Literal["market", "limit"]
-    tif: Literal["ioc", "gtt", "post_only"]
+    tif: Tif
     limit_price: Decimal | None = None
     stop_loss: Decimal | None = None
     take_profit: Decimal | None = None
@@ -58,7 +58,7 @@ def _window(decided_at: datetime, candles: Sequence[Candle], horizon_end: dateti
     first = window[0]
     if first.open_time - decided_at >= first.close_time - first.open_time:
         return "gap"
-    if any(a.close_time != b.open_time for a, b in zip(window, window[1:], strict=False)):
+    if any(a.close_time != b.open_time for a, b in pairwise(window)):
         return "gap"
     last = window[-1]
     reaches = last.close_time == horizon_end or any(c.open_time >= last.close_time for c in candles)

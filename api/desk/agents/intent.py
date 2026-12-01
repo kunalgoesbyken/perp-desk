@@ -1,7 +1,9 @@
 from decimal import Decimal
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, model_validator
+from pydantic import Field, WithJsonSchema, model_validator
+
+from desk.config import Strict
 
 Side = Literal["buy", "sell"]
 Tif = Literal["ioc", "gtt", "post_only"]
@@ -11,10 +13,6 @@ Amount = Annotated[
 ]
 Ref = Annotated[str, Field(min_length=1)]
 Number = Annotated[float, Field(gt=0, allow_inf_nan=False)]
-
-
-class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
 
 
 class TradeAnchors(Strict):
