@@ -2,7 +2,9 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-NONE_CONVICTION_CEILING = 0.35
+from desk import config
+
+NONE_CONVICTION_CEILING = config.desk()["pipeline"]["none_max_conviction"]
 
 Bias = Literal["bullish", "bearish", "neutral"]
 Positioning = Literal["crowded_long", "crowded_short", "balanced"]
