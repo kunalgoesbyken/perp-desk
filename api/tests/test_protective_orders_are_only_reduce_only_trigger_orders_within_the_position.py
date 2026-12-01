@@ -12,15 +12,15 @@ def _failed(result) -> list[str]:
     return [c.name for c in result.checks if not c.passed]
 
 
-@pytest.mark.parametrize("order_type", ["market", "limit"])
-def test_a_protective_market_or_limit_order_cannot_even_be_described(order_type) -> None:
-    with pytest.raises(ValidationError, match="trigger"):
+@pytest.mark.parametrize(("order_type", "tif"), [("limit", "ioc"), ("market", "gtt")])
+def test_a_protective_limit_or_resting_market_order_cannot_even_be_described(order_type, tif) -> None:
+    with pytest.raises(ValidationError, match="immediate-or-cancel"):
         order(
             order_class="protective",
             order_type=order_type,
             reduce_only=True,
             side="sell",
-            tif="ioc",
+            tif=tif,
             stop_loss=None,
         )
 

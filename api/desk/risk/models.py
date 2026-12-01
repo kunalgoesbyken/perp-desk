@@ -10,6 +10,7 @@ from desk.exec.units import MarketMeta, OrderType, Side
 OrderClass = Literal["opening", "reduce_only", "protective"]
 Tif = Literal["ioc", "gtt", "post_only"]
 TRIGGER_TYPES = ("stop_loss", "take_profit")
+PROTECTIVE_TYPES = (*TRIGGER_TYPES, "market")
 ZERO = Decimal(0)
 
 Amount = Annotated[Decimal, Field(gt=0, allow_inf_nan=False)]
@@ -49,8 +50,12 @@ class OrderRequest(Strict):
             raise ValueError(
                 "trigger_price is required for stop_loss and take_profit orders and only for them"
             )
-        if self.order_class == "protective" and self.order_type not in TRIGGER_TYPES:
-            raise ValueError("protective orders must be stop_loss or take_profit trigger orders")
+        if self.order_class == "protective" and (
+            self.order_type not in PROTECTIVE_TYPES or self.tif != "ioc"
+        ):
+            raise ValueError(
+                "protective orders must be immediate-or-cancel stop_loss, take_profit or market orders"
+            )
         return self
 
 
