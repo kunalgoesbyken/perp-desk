@@ -31,7 +31,7 @@ def test_the_same_order_passes_on_testnet_where_the_cap_is_looser() -> None:
 
 
 def test_sol_is_allowed_on_testnet_and_refused_on_mainnet() -> None:
-    sol = {"symbol": "SOL", "size": D("0.2"), "price": D("150"), "stop_loss": D("140"), "ref_px": D("150")}
+    sol = {"symbol": "SOL", "size": D("0.2"), "price": D("150"), "stop_loss": D("140")}
     assert check(order(**sol), ctx("testnet")).passed
     assert _failed(check(order(**sol, network="mainnet"), ctx("mainnet"))) == ["symbol_allowlist"]
 
@@ -43,8 +43,8 @@ def test_mainnet_forces_approval_even_if_the_stored_mode_says_auto() -> None:
 
 
 def test_mainnet_has_no_rebase_slack_and_a_tighter_reference_age() -> None:
-    drifted = order(**{**MAINNET_SMALL, "ref_px": D("60001")})
-    assert _failed(check(drifted, ctx("mainnet"))) == ["rebase_sanity"]
+    drifted = ctx("mainnet", ref_marks={"BTC": D("60001")})
+    assert _failed(check(order(**MAINNET_SMALL), drifted)) == ["rebase_sanity"]
     assert _failed(check(order(**MAINNET_SMALL), ctx("mainnet", ref_mark_age_s=D("11")))) == ["rebase_sanity"]
 
 
@@ -69,7 +69,7 @@ def test_a_high_chop_score_on_mainnet_halves_a_cap_that_is_already_tight() -> No
     ],
 )
 def test_changing_a_limit_in_config_changes_the_verdict_with_no_other_edit(field, value, failed) -> None:
-    probe = order(price=D("60010"), ref_px=D("60010"))
+    probe = order(price=D("60010"))
     assert check(probe, ctx()).passed
     assert _failed(check(probe, ctx(limit_changes={field: value}))) == [failed]
 

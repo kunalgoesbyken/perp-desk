@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 CONFIG_DIR = Path(__file__).resolve().parents[2] / "config"
 
@@ -158,6 +158,10 @@ class ScoringConfig(Strict):
     no_trade_threshold_bps: Decimal
 
 
+class GateConfig(Strict):
+    approval_max_age_s: int = Field(gt=0)
+
+
 class AnchorsConfig(Strict):
     stop_atr_min: Decimal
     stop_atr_max: Decimal
@@ -195,3 +199,8 @@ def scoring(config_dir: Path = CONFIG_DIR) -> ScoringConfig:
 @cache
 def anchors(config_dir: Path = CONFIG_DIR) -> AnchorsConfig:
     return AnchorsConfig.model_validate(desk(config_dir)["anchors"])
+
+
+@cache
+def gate(config_dir: Path = CONFIG_DIR) -> GateConfig:
+    return GateConfig.model_validate(desk(config_dir)["gate"])

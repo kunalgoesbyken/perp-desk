@@ -48,6 +48,7 @@ def test_a_missing_mark_for_the_ordered_symbol_fails_closed_without_raising() ->
         "max_total_exposure",
         "max_leverage",
         "price_band",
+        "rebase_sanity",
         "stale_data",
         "stop_side",
     }

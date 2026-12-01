@@ -45,7 +45,6 @@ class OrderRequest(Strict):
     reduce_only: bool
     leverage: Amount
     stop_loss: Amount | None = None
-    ref_px: Amount | None = None
 
     @model_validator(mode="after")
     def class_and_trigger_are_consistent(self) -> Self:
@@ -57,6 +56,8 @@ class OrderRequest(Strict):
             raise ValueError(
                 "trigger_price is required for stop_loss and take_profit orders and only for them"
             )
+        if self.order_class == "protective" and self.order_type not in TRIGGER_TYPES:
+            raise ValueError("protective orders must be stop_loss or take_profit trigger orders")
         return self
 
 
@@ -76,6 +77,7 @@ class Approval(Strict):
     actor: str = Field(min_length=1)
     source: Literal["ui", "chat_card", "cli"]
     approved_at: AwareDatetime
+    audit_id: int = Field(gt=0)
 
 
 class GateContext(Strict):
@@ -88,8 +90,10 @@ class GateContext(Strict):
     positions: tuple[Position, ...] = ()
     open_orders: tuple[OpenOrder, ...] = ()
     marks: dict[str, Amount]
+    ref_marks: dict[str, Amount]
     mark_age_s: NonNegative | None = None
     ref_mark_age_s: NonNegative | None = None
+    approval_max_age_s: int = Field(gt=0)
     equity: Signed
     daily_pnl: Signed
     chop_score: int | None = None
@@ -159,6 +163,10 @@ class GateRejected(Exception):
 
 
 class ApprovalRequired(Exception):
+    pass
+
+
+class ApprovalInvalid(ValueError):
     pass
 
 
@@ -272,14 +280,16 @@ def _max_order_notional(order: OrderRequest, ctx: GateContext, ex: Exposure) -> 
     cap = ctx.limits.chop_size_cap
     chop_high = ctx.chop_score is None or ctx.chop_score > cap.threshold
     limit = _d(ctx.limits.max_order_notional_usd) * (_d(cap.multiplier) if chop_high else 1)
-    notional = order.size * order.price
+    mark = ctx.marks.get(order.symbol)
+    reference = max(p for p in (order.price, order.trigger_price, mark) if p is not None)
+    notional = order.size * reference
     why = "chop score unknown, size cap applied" if ctx.chop_score is None else f"chop score {ctx.chop_score}"
     cap_note = f" ({why}, cap x{cap.multiplier})" if chop_high else ""
     return Outcome(
         notional <= limit,
         _s(notional),
         _s(limit),
-        f"order notional {_s(notional)} against limit {_s(limit)}{cap_note}",
+        f"order notional {_s(notional)} at {_s(reference)} against limit {_s(limit)}{cap_note}",
     )
 
 
@@ -334,34 +344,35 @@ def _max_daily_loss(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outc
 
 def _price_band(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
     band = _d(ctx.limits.price_band_bps)
-    if order.order_type in TRIGGER_TYPES:
-        return Outcome(True, "-", _s(band), "trigger order: the trigger side is checked by stop_side")
     mark = ctx.marks.get(order.symbol)
     if mark is None:
         return _no_mark(order)
-    deviation = abs(order.price / mark - 1) * BPS
+    anchors = {"mark": mark}
+    if order.trigger_price is not None:
+        anchors["trigger"] = order.trigger_price
+    deviations = {name: abs(order.price / anchor - 1) * BPS for name, anchor in anchors.items()}
+    worst = max(deviations.values())
+    detail = ", ".join(f"{d:.2f} bps from {name} {_s(anchors[name])}" for name, d in deviations.items())
     return Outcome(
-        deviation <= band,
-        f"{deviation:.2f}",
-        _s(band),
-        f"price {_s(order.price)} is {deviation:.2f} bps from mark {_s(mark)}, band {_s(band)}",
+        worst <= band, f"{worst:.2f}", _s(band), f"price {_s(order.price)} is {detail}, band {_s(band)}"
     )
 
 
 def _rebase_sanity(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
     max_bps = _d(ctx.limits.rebase_max_bps)
     max_age = _d(ctx.limits.ref_mark_max_age_s)
-    if order.ref_px is None:
-        return Outcome(False, "none", _s(max_bps), "opening order has no reference price")
+    mark, ref = ctx.marks.get(order.symbol), ctx.ref_marks.get(order.symbol)
+    if mark is None or ref is None:
+        return Outcome(False, "none", _s(max_bps), f"no target and reference marks for {order.symbol}")
     if ctx.ref_mark_age_s is None:
         return Outcome(False, "none", _s(max_age), "reference mark age is unknown")
-    deviation = abs(order.price / order.ref_px - 1) * BPS
+    deviation = abs(mark / ref - 1) * BPS
     ok = deviation <= max_bps and ctx.ref_mark_age_s <= max_age
     return Outcome(
         ok,
         f"{deviation:.2f} bps, ref mark {_s(ctx.ref_mark_age_s)}s old",
         f"{_s(max_bps)} bps, {_s(max_age)}s",
-        f"target is {deviation:.2f} bps from the reference (max {_s(max_bps)}), "
+        f"target mark {_s(mark)} is {deviation:.2f} bps from reference mark {_s(ref)} (max {_s(max_bps)}), "
         f"reference mark {_s(ctx.ref_mark_age_s)}s old (max {_s(max_age)}s)",
     )
 
@@ -485,7 +496,7 @@ CHECKS: tuple[tuple[str, Check], ...] = (
     ("reduce_only_valid", _reduce_only_valid),
 )
 
-_ALWAYS = frozenset({"reduce_only_valid", "venue_rules"})
+_ALWAYS = frozenset({"reduce_only_valid", "venue_rules", "stop_side", "price_band"})
 SKIPPED: dict[OrderClass, frozenset[str]] = {
     "opening": frozenset(),
     "reduce_only": frozenset({"stop_required", "rebase_sanity", "max_daily_loss"}),
@@ -643,6 +654,15 @@ def _verified(
         raise GateRejected(fresh.failed)
 
 
+def _approval_is_valid(approval: Approval, audit_id: int, ctx: GateContext, now: datetime) -> None:
+    if approval.audit_id != audit_id:
+        raise ApprovalInvalid("approval was given for another gate decision")
+    if approval.approved_at > now:
+        raise ApprovalInvalid("approval is dated in the future")
+    if now - approval.approved_at > timedelta(seconds=ctx.approval_max_age_s):
+        raise ApprovalInvalid(f"approval is stale: older than {ctx.approval_max_age_s}s")
+
+
 def approve(
     result: GateResult,
     order: OrderRequest,
@@ -656,6 +676,8 @@ def approve(
     _verified(result, order, ctx, audit_id, now)
     if result.requires_approval and approval is None:
         raise ApprovalRequired(f"{ctx.network} orders need a recorded approval")
+    if approval is not None:
+        _approval_is_valid(approval, audit_id, ctx, now)
     return ApprovedOrder(
         _token=_TOKEN,
         order=order,

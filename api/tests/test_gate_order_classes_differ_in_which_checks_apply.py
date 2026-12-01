@@ -54,7 +54,7 @@ def test_a_short_position_is_reduced_by_a_buy() -> None:
     assert check(reduce_order(side="buy", size=D("0.002")), ctx(positions=short)).passed
 
 
-def test_protective_skips_everything_except_structure_and_venue_rules() -> None:
+def test_protective_skips_only_the_checks_that_could_block_protection() -> None:
     hostile = ctx(
         positions=LONG,
         killed=True,
@@ -65,7 +65,12 @@ def test_protective_skips_everything_except_structure_and_venue_rules() -> None:
     )
     result = check(protective_order(size=D("0.002")), hostile)
     assert result.passed
-    assert {c.name for c in result.checks if not c.skipped} == {"reduce_only_valid", "venue_rules"}
+    assert {c.name for c in result.checks if not c.skipped} == {
+        "reduce_only_valid",
+        "venue_rules",
+        "stop_side",
+        "price_band",
+    }
     assert not result.requires_approval
 
 
@@ -78,7 +83,7 @@ def test_protective_skips_everything_except_structure_and_venue_rules() -> None:
 )
 def test_a_protective_order_that_could_open_or_grow_a_position_is_rejected(changes) -> None:
     result = check(protective_order(**changes), ctx(positions=LONG, killed=True))
-    assert _failed(result) == ["reduce_only_valid"]
+    assert "reduce_only_valid" in _failed(result)
 
 
 def test_a_protective_order_with_no_position_is_rejected() -> None:

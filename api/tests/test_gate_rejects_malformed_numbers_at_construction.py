@@ -5,7 +5,7 @@ from pydantic import ValidationError
 from desk.risk.gate import OpenOrder, Position
 
 
-@pytest.mark.parametrize("field", ["size", "price", "leverage", "stop_loss", "ref_px"])
+@pytest.mark.parametrize("field", ["size", "price", "leverage", "stop_loss"])
 @pytest.mark.parametrize("bad", ["0", "-1", "NaN", "Infinity"])
 def test_non_positive_or_non_finite_order_amounts_cannot_be_built(field, bad) -> None:
     with pytest.raises(ValidationError):

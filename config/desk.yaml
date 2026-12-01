@@ -42,6 +42,9 @@ chop:
   min_coverage: 0.9
   max_lag_h: 2
 
+gate:
+  approval_max_age_s: 120
+
 anchors:
   stop_atr_min: 0.5
   stop_atr_max: 4

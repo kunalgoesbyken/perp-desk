@@ -108,7 +108,7 @@ def test_approval_mode_needs_a_recorded_approval_and_keeps_it_on_the_order() -> 
     result = check(order(), context)
     with pytest.raises(ApprovalRequired):
         approve(result, order(), context, 1, NOW)
-    approval = Approval(actor="kunal", source="ui", approved_at=NOW)
+    approval = Approval(actor="kunal", source="ui", approved_at=NOW, audit_id=1)
     approved = approve(result, order(), context, 1, NOW, approval)
     assert approved.approval == approval
 

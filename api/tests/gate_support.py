@@ -45,7 +45,6 @@ def order(**changes) -> OrderRequest:
         "reduce_only": False,
         "leverage": D("2"),
         "stop_loss": D("59000"),
-        "ref_px": D("60000"),
     }
     return OrderRequest(**{**base, **changes})
 
@@ -62,6 +61,8 @@ def ctx(network: str = "testnet", limit_changes: dict | None = None, **changes) 
         "positions": (),
         "open_orders": (),
         "marks": {"BTC": D("60000"), "ETH": D("3000"), "SOL": D("150")},
+        "ref_marks": {"BTC": D("60000"), "ETH": D("3000"), "SOL": D("150")},
+        "approval_max_age_s": config.gate().approval_max_age_s,
         "mark_age_s": D("1"),
         "ref_mark_age_s": D("1"),
         "equity": D("1000"),
@@ -84,9 +85,8 @@ def protective_order(**changes) -> OrderRequest:
         "tif": "ioc",
         "reduce_only": True,
         "side": "sell",
-        "price": D("58000"),
-        "trigger_price": D("59000"),
+        "price": D("59400"),
+        "trigger_price": D("59500"),
         "stop_loss": None,
-        "ref_px": None,
     }
     return order(**{**base, **changes})
