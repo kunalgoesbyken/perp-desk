@@ -18,6 +18,7 @@ from desk.data.quality import health
 from desk.data.recorder import Recorder
 from desk.db import connect, pool
 from desk.exec.factory import VenueUnavailable, build_venue
+from desk.exec.latency import latency_report
 from desk.exec.monitor import plain
 from desk.exec.reconcile import reconcile
 from desk.exec.submit import Executor
@@ -198,6 +199,17 @@ async def _reconcile() -> str:
 @app.command("reconcile")
 def reconcile_cmd() -> None:
     typer.echo(asyncio.run(_reconcile()))
+
+
+async def _latency() -> str:
+    settings = desk_settings.get()
+    async with connect(settings.database_url) as conn:
+        return _dump(await latency_report(conn, settings.network))
+
+
+@app.command("latency")
+def latency_cmd() -> None:
+    typer.echo(asyncio.run(_latency()))
 
 
 async def _unlock(phrase: str) -> bool:

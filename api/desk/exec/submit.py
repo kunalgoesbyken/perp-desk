@@ -102,6 +102,7 @@ class Executor:
     async def _send(
         self, tx: SignedTx, order: OrderRef, md_ts: datetime | None, protective: bool
     ) -> Submitted:
+        sent_at = self._clock()
         try:
             ack_ts = await self.venue.send(tx)
         except VenueTimeout:
@@ -110,7 +111,7 @@ class Executor:
         except VenueRejected as err:
             await self._failed(tx, order, err)
             raise
-        return await self._acked(tx, order, ack_ts, md_ts, "sent", 0)
+        return await self._acked(tx, order, ack_ts, md_ts, "sent", 0, sent_at)
 
     async def _acked(
         self,
@@ -120,9 +121,10 @@ class Executor:
         md_ts: datetime | None,
         status: journal.JournalStatus,
         resends: int,
+        sent_at: datetime | None,
     ) -> Submitted:
         latency = _latency_ms(ack_ts, md_ts)
-        await journal.mark(self.conn, self.network, tx.tx_hash, status, sent_at=ack_ts)
+        await journal.mark(self.conn, self.network, tx.tx_hash, status, sent_at=sent_at)
         await transition(
             self.conn,
             order.id,
@@ -148,7 +150,7 @@ class Executor:
             while True:
                 status = await self.venue.tx_status(tx.tx_hash)
                 if status in ("executed", "pending"):
-                    return await self._acked(tx, order, self._clock(), None, "confirmed", resends)
+                    return await self._acked(tx, order, self._clock(), None, "confirmed", resends, None)
                 if status == "failed":
                     err = VenueRejected("tx_failed", "the venue applied and failed the transaction")
                     await self._failed(tx, order, err)
@@ -162,6 +164,7 @@ class Executor:
                     return await self._killed_mid_resend(tx, order, resends)
                 resends += 1
                 log.warning("submit.resend", tx_hash=tx.tx_hash, nonce=tx.nonce, attempt=resends)
+                sent_at = self._clock()
                 try:
                     ack_ts = await self.venue.send(tx)
                 except VenueTimeout:
@@ -171,7 +174,7 @@ class Executor:
                         continue
                     await self._failed(tx, order, err)
                     raise
-                return await self._acked(tx, order, ack_ts, md_ts, "sent", resends)
+                return await self._acked(tx, order, ack_ts, md_ts, "sent", resends, sent_at)
         finally:
             await self.venue.refresh_nonce()
 
@@ -185,7 +188,7 @@ class Executor:
     async def _nonce_moved(self, tx: SignedTx, order: OrderRef, resends: int) -> Submitted:
         found = (await self.venue.orders_by_coi([order.client_order_index])).get(order.client_order_index)
         if found is not None:
-            return await self._acked(tx, order, self._clock(), None, "confirmed", resends)
+            return await self._acked(tx, order, self._clock(), None, "confirmed", resends, None)
         record = {
             "kind": "submit_timeout_unseen",
             "order_id": str(order.id),
