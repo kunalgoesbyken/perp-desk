@@ -2,7 +2,7 @@ import asyncio
 import os
 import sys
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterator
 from urllib.parse import urlsplit, urlunsplit
 
 import psycopg
@@ -51,3 +51,17 @@ async def db(db_dsn: str) -> AsyncIterator[psycopg.AsyncConnection]:
     async with connect(db_dsn) as conn:
         yield conn
         await conn.rollback()
+
+
+@pytest.fixture
+def llm_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    from desk import settings
+    from desk.agents import llm
+
+    monkeypatch.setenv("GEMINI_API_KEY", "gemini-test-key-123456")
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "deepseek-test-key-123456")
+    settings.get.cache_clear()
+    llm._limiters.clear()
+    llm._clients.clear()
+    yield
+    settings.get.cache_clear()
