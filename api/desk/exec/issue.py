@@ -9,7 +9,7 @@ from desk import config
 from desk.config import Network
 from desk.data.marks import Mark, latest_mark
 from desk.exec.equity import day_baseline
-from desk.exec.venue import Issued, Venue
+from desk.exec.venue import Issued, Venue, require_issued
 from desk.risk.gate import (
     ApprovalRequired,
     ApprovedOrder,
@@ -152,8 +152,7 @@ async def issue(
 async def recheck(
     conn: AsyncConnection, venue: Venue, issued: Issued, subject: UUID, now: datetime
 ) -> datetime | None:
-    if not issued.is_fresh(now):
-        raise GateRejected(("approved_order_ttl",))
+    require_issued(issued, now)
     snap = await snapshot(conn, venue, issued.order.symbol, now)
     result = _verdict(issued.order, snap)
     await record(conn, result, subject_type="order", subject_id=str(subject), actor=EXECUTOR)
