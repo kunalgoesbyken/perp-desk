@@ -67,9 +67,29 @@ scoring:
 execution:
   watchdog_every_s: 10
   watchdog_max_failures: 2
-  stop_rearm_days: 28
-  signed_tx_ttl_s: 540
+  order_expiry_days: 28
+  stop_rearm_before_h: 24
+  signed_tx_ttl_s: 600
+  resend_window_s: 540
+  max_resends: 3
+  coi_batch: 20
+  cancel_all_max_rounds: 5
+  flatten_max_rounds: 3
   partial_close_fraction: 0.5
+  market_slippage_bps: 50
+  fallback_stop_bps: 100
+
+paper:
+  starting_collateral_usd: 1000
+  slippage_bps: 2
+  fee_bps: {maker: 0, taker: 0}
+  markets:
+    BTC: {market_index: 1, size_decimals: 5, price_decimals: 1, min_base_amount: 0.00007, min_quote_amount: 10, maintenance_margin_fraction: 0.012}
+    ETH: {market_index: 0, size_decimals: 4, price_decimals: 2, min_base_amount: 0.002, min_quote_amount: 10, maintenance_margin_fraction: 0.012}
+    SOL: {market_index: 2, size_decimals: 3, price_decimals: 3, min_base_amount: 0.055, min_quote_amount: 10, maintenance_margin_fraction: 0.024}
+
+mainnet_lock:
+  phrase: unlock mainnet with real funds
 
 chat:
   action_ttl_s: 300
@@ -77,3 +97,4 @@ chat:
 alerts:
   send_every_s: 5
   max_attempts: 5
+  prefixes: {paper: "[PAPER]", testnet: "[TESTNET]", mainnet: "[MAINNET]"}

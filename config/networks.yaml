@@ -19,8 +19,8 @@ networks:
   paper:
     venue: paper
     price_source: mainnet
-    service_api_key_index: null
-    cli_api_key_index: null
+    service_api_key_index: 4
+    cli_api_key_index: 5
     limits: &default_limits
       symbol_allowlist: [BTC, ETH, SOL]
       max_order_notional_usd: 500

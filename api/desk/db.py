@@ -23,13 +23,23 @@ def pool(dsn: str, *, min_size: int = 1, max_size: int = 5) -> AsyncConnectionPo
 
 
 @asynccontextmanager
-async def connect(dsn: str) -> AsyncIterator[AsyncConnection]:
+async def connect(dsn: str, *, autocommit: bool = False) -> AsyncIterator[AsyncConnection]:
     conn = await AsyncConnection.connect(dsn, row_factory=dict_row)
     try:
         await _session_defaults(conn)
+        await conn.set_autocommit(autocommit)
         yield conn
     finally:
         await conn.close()
+
+
+@asynccontextmanager
+async def held_lock(conn: AsyncConnection, name: str) -> AsyncIterator[None]:
+    await conn.execute("select pg_advisory_lock(hashtext(%s))", (name,))
+    try:
+        yield
+    finally:
+        await conn.execute("select pg_advisory_unlock(hashtext(%s))", (name,))
 
 
 async def advisory_lock(conn: AsyncConnection, name: str) -> bool:

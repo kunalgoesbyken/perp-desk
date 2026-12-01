@@ -47,8 +47,8 @@ class Limits(Strict):
 class NetworkConfig(Strict):
     venue: Literal["paper", "lighter"]
     price_source: SourceNetwork
-    service_api_key_index: int | None
-    cli_api_key_index: int | None
+    service_api_key_index: int
+    cli_api_key_index: int
     force_approval: bool = False
     limits: Limits
 
@@ -167,6 +167,54 @@ class AnchorsConfig(Strict):
     stop_atr_max: Decimal
 
 
+class ExecutionConfig(Strict):
+    watchdog_every_s: int = Field(gt=0)
+    watchdog_max_failures: int = Field(gt=0)
+    order_expiry_days: int = Field(gt=0)
+    stop_rearm_before_h: int = Field(gt=0)
+    signed_tx_ttl_s: int = Field(gt=0)
+    resend_window_s: int = Field(gt=0)
+    max_resends: int = Field(ge=0)
+    coi_batch: int = Field(gt=0)
+    cancel_all_max_rounds: int = Field(gt=0)
+    flatten_max_rounds: int = Field(gt=0)
+    partial_close_fraction: Decimal = Field(gt=0, le=1)
+    market_slippage_bps: Decimal = Field(ge=0)
+    fallback_stop_bps: Decimal = Field(gt=0)
+
+    @model_validator(mode="after")
+    def resends_stop_before_expiry(self) -> "ExecutionConfig":
+        if self.resend_window_s >= self.signed_tx_ttl_s:
+            raise ValueError("resend_window_s must be shorter than signed_tx_ttl_s")
+        return self
+
+
+class PaperMarket(Strict):
+    market_index: int
+    size_decimals: int = Field(ge=0)
+    price_decimals: int = Field(ge=0)
+    min_base_amount: Decimal = Field(gt=0)
+    min_quote_amount: Decimal = Field(gt=0)
+    maintenance_margin_fraction: Decimal = Field(gt=0, lt=1)
+
+
+class PaperConfig(Strict):
+    starting_collateral_usd: Decimal = Field(gt=0)
+    slippage_bps: Decimal = Field(ge=0)
+    fee_bps: FeeBps
+    markets: dict[str, PaperMarket]
+
+
+class AlertsConfig(Strict):
+    send_every_s: int
+    max_attempts: int
+    prefixes: dict[Network, str]
+
+
+class MainnetLockConfig(Strict):
+    phrase: str = Field(min_length=8)
+
+
 def _read(name: str, config_dir: Path) -> dict:
     return yaml.safe_load((config_dir / name).read_text(encoding="utf-8"))
 
@@ -204,3 +252,23 @@ def anchors(config_dir: Path = CONFIG_DIR) -> AnchorsConfig:
 @cache
 def gate(config_dir: Path = CONFIG_DIR) -> GateConfig:
     return GateConfig.model_validate(desk(config_dir)["gate"])
+
+
+@cache
+def execution(config_dir: Path = CONFIG_DIR) -> ExecutionConfig:
+    return ExecutionConfig.model_validate(desk(config_dir)["execution"])
+
+
+@cache
+def paper(config_dir: Path = CONFIG_DIR) -> PaperConfig:
+    return PaperConfig.model_validate(desk(config_dir)["paper"])
+
+
+@cache
+def alerts(config_dir: Path = CONFIG_DIR) -> AlertsConfig:
+    return AlertsConfig.model_validate(desk(config_dir)["alerts"])
+
+
+@cache
+def mainnet_lock(config_dir: Path = CONFIG_DIR) -> MainnetLockConfig:
+    return MainnetLockConfig.model_validate(desk(config_dir)["mainnet_lock"])
