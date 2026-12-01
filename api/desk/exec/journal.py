@@ -21,6 +21,13 @@ class NonceInFlight(Exception):
     pass
 
 
+async def killed(conn: AsyncConnection, network: Network) -> bool:
+    row = await (
+        await conn.execute("select killed from desk.desk_state where network = %s", (network,))
+    ).fetchone()
+    return bool(row["killed"])
+
+
 async def record_signed(
     conn: AsyncConnection,
     network: Network,

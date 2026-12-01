@@ -15,7 +15,7 @@ from desk.exec.monitor import report
 from desk.exec.orders import transition
 from desk.exec.units import UnitsError
 from desk.exec.venue import INVALID_NONCE, Issued, SignedTx, Venue, VenueRejected, VenueTimeout
-from desk.risk.gate import ApprovedOrder, GateRejected, ProtectiveOrder
+from desk.risk.gate import ApprovalInvalid, ApprovalRequired, ApprovedOrder, GateRejected, ProtectiveOrder
 
 log = structlog.get_logger()
 
@@ -82,17 +82,13 @@ class Executor:
                 md_ts = await recheck(self.conn, self.venue, issued, order.id, now)
                 nonce = await self.venue.next_nonce()
                 tx = await self.venue.sign_place(issued, order.client_order_index, nonce, now)
-            except (GateRejected, UnitsError) as err:
+            except (GateRejected, ApprovalRequired, ApprovalInvalid, UnitsError) as err:
                 await transition(self.conn, order.id, "rejected", "executor", {"error": str(err)})
                 raise
+            protective = isinstance(issued, ProtectiveOrder)
             try:
                 await journal.record_signed(
-                    self.conn,
-                    self.network,
-                    tx,
-                    order.id,
-                    md_ts,
-                    protective=isinstance(issued, ProtectiveOrder),
+                    self.conn, self.network, tx, order.id, md_ts, protective=protective
                 )
             except journal.Killed:
                 await transition(self.conn, order.id, "cancelled", "kill_switch", {"tx_hash": tx.tx_hash})
@@ -100,14 +96,16 @@ class Executor:
             except journal.NonceInFlight as err:
                 await transition(self.conn, order.id, "rejected", "executor", {"error": str(err)})
                 raise
-            return await self._send(tx, order, md_ts)
+            return await self._send(tx, order, md_ts, protective)
 
-    async def _send(self, tx: SignedTx, order: OrderRef, md_ts: datetime | None) -> Submitted:
+    async def _send(
+        self, tx: SignedTx, order: OrderRef, md_ts: datetime | None, protective: bool
+    ) -> Submitted:
         try:
             ack_ts = await self.venue.send(tx)
         except VenueTimeout:
             log.warning("submit.timeout", tx_hash=tx.tx_hash, nonce=tx.nonce, order_id=str(order.id))
-            return await self._resolve(tx, order, md_ts)
+            return await self._resolve(tx, order, md_ts, protective)
         except VenueRejected as err:
             await self._failed(tx, order, err)
             raise
@@ -140,7 +138,9 @@ class Executor:
         await journal.mark(self.conn, self.network, tx.tx_hash, "failed", error=str(err))
         await transition(self.conn, order.id, "rejected", "venue", {"code": err.code, "tx_hash": tx.tx_hash})
 
-    async def _resolve(self, tx: SignedTx, order: OrderRef, md_ts: datetime | None) -> Submitted:
+    async def _resolve(
+        self, tx: SignedTx, order: OrderRef, md_ts: datetime | None, protective: bool
+    ) -> Submitted:
         resend_until = tx.signed_at + timedelta(seconds=self._cfg.resend_window_s)
         resends = 0
         try:
@@ -159,6 +159,8 @@ class Executor:
                     return Submitted(
                         order.id, order.client_order_index, tx.tx_hash, "submitted", None, None, resends
                     )
+                if not protective and await journal.killed(self.conn, self.network):
+                    return await self._killed_mid_resend(tx, order, resends)
                 resends += 1
                 log.warning("submit.resend", tx_hash=tx.tx_hash, nonce=tx.nonce, attempt=resends)
                 try:
@@ -173,6 +175,15 @@ class Executor:
                 return await self._acked(tx, order, ack_ts, md_ts, "sent", resends)
         finally:
             await self.venue.refresh_nonce()
+
+    async def _killed_mid_resend(self, tx: SignedTx, order: OrderRef, resends: int) -> Submitted:
+        await journal.mark(
+            self.conn, self.network, tx.tx_hash, "unknown", error="kill switch stopped resends"
+        )
+        await transition(
+            self.conn, order.id, "cancelled", "kill_switch", {"tx_hash": tx.tx_hash, "resends": resends}
+        )
+        return Submitted(order.id, order.client_order_index, tx.tx_hash, "cancelled", None, None, resends)
 
     async def _nonce_moved(self, tx: SignedTx, order: OrderRef, resends: int) -> Submitted:
         found = (await self.venue.orders_by_coi([order.client_order_index])).get(order.client_order_index)
