@@ -23,6 +23,9 @@ class Touch:
     ts: datetime
 
 
+MARKS = "select symbol, mark, ts, recv_ts from market.market_ctx where source_network = %s "
+
+
 def _mark(row: dict) -> Mark:
     return Mark(symbol=row["symbol"], px=row["mark"], ts=row["ts"], recv_ts=row["recv_ts"])
 
@@ -32,8 +35,7 @@ async def latest_mark(
 ) -> Mark | None:
     row = await (
         await conn.execute(
-            "select symbol, mark, ts, recv_ts from market.market_ctx where source_network = %s "
-            "and symbol = %s and (%s::timestamptz is null or ts <= %s) order by ts desc limit 1",
+            MARKS + "and symbol = %s and (%s::timestamptz is null or ts <= %s) order by ts desc limit 1",
             (source, symbol, at, at),
         )
     ).fetchone()
@@ -45,8 +47,7 @@ async def marks_between(
 ) -> list[Mark]:
     rows = await (
         await conn.execute(
-            "select symbol, mark, ts, recv_ts from market.market_ctx where source_network = %s "
-            "and ts > %s and ts <= %s order by ts, symbol",
+            MARKS + "and ts > %s and ts <= %s order by ts, symbol",
             (source, after, until),
         )
     ).fetchall()
