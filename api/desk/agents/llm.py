@@ -254,7 +254,7 @@ class _Call:
                 request=c.request,
                 response=self.scrub(c.text) if c.text is not None else None,
                 ok=ok,
-                error=error,
+                error=self.scrub(error) if error is not None else None,
                 tokens_in=c.tokens_in,
                 tokens_out=c.tokens_out,
                 cost_usd=c.cost_usd,
