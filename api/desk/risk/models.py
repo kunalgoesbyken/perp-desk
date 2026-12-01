@@ -36,6 +36,7 @@ class OrderRequest(Strict):
     reduce_only: bool
     leverage: Amount
     stop_loss: Amount | None = None
+    take_profit: Amount | None = None
 
     @model_validator(mode="after")
     def class_and_trigger_are_consistent(self) -> Self:

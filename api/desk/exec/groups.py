@@ -4,11 +4,10 @@ from uuid import UUID
 from psycopg import AsyncConnection
 
 from desk import config
-from desk.config import Network
 from desk.exec.issue import issue
 from desk.exec.orders import transition
 from desk.exec.submit import Executor, OrderRef, Submitted
-from desk.exec.units import Side, closing_side, worst_price
+from desk.exec.units import closing_side, worst_price
 from desk.exec.venue import Issued
 from desk.risk.gate import ApprovalInvalid, ApprovalRequired, ApprovedOrder, GateRejected
 from desk.risk.models import OrderRequest
@@ -20,24 +19,22 @@ class NoPosition(LookupError):
     pass
 
 
-async def create_group(
-    conn: AsyncConnection,
-    network: Network,
-    symbol: str,
-    side: Side,
-    *,
-    leverage: Decimal,
-    stop_px: Decimal,
-    tp_px: Decimal | None,
-    decision_id: UUID | None = None,
-) -> UUID:
+async def create_group(conn: AsyncConnection, request: OrderRequest, decision_id: UUID | None = None) -> UUID:
     async with conn.transaction():
         row = await (
             await conn.execute(
                 "insert into desk.order_groups "
                 "(network, decision_id, symbol, side, leverage, stop_px, tp_px) "
                 "values (%s, %s, %s, %s, %s, %s, %s) returning id",
-                (network, decision_id, symbol, side, leverage, stop_px, tp_px),
+                (
+                    request.network,
+                    decision_id,
+                    request.symbol,
+                    request.side,
+                    request.leverage,
+                    request.stop_loss,
+                    request.take_profit,
+                ),
             )
         ).fetchone()
     return row["id"]
@@ -114,22 +111,11 @@ async def open_position(
     ex: Executor,
     request: OrderRequest,
     *,
-    stop_px: Decimal,
-    tp_px: Decimal | None,
     actor: str,
     approver: str | None = None,
     decision_id: UUID | None = None,
 ) -> Submitted:
-    group_id = await create_group(
-        ex.conn,
-        request.network,
-        request.symbol,
-        request.side,
-        leverage=request.leverage,
-        stop_px=stop_px,
-        tp_px=tp_px,
-        decision_id=decision_id,
-    )
+    group_id = await create_group(ex.conn, request, decision_id)
     ref, issued = await prepare(ex, request, "entry", actor, group_id, approver)
     if not isinstance(issued, ApprovedOrder):
         raise TypeError("an entry must be an approved opening order")

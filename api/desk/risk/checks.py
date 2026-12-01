@@ -163,28 +163,39 @@ def _bps(price: Decimal, anchor: Decimal) -> Decimal:
     return abs(price / anchor - 1) * BPS
 
 
+def _expected_fill(order: OrderRequest, mark: Decimal) -> Decimal:
+    return min(order.price, mark) if order.side == "buy" else max(order.price, mark)
+
+
+def _declared_levels(order: OrderRequest) -> tuple[tuple[str, Decimal], ...]:
+    levels = (("stop-loss", order.stop_loss), ("take-profit", order.take_profit))
+    return tuple((name, px) for name, px in levels if px is not None)
+
+
 def _price_band(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
     band = dec(ctx.limits.price_band_bps)
+    trigger_band = dec(ctx.limits.trigger_band_bps)
     mark = ctx.marks.get(order.symbol)
     if mark is None:
         return _no_mark(order)
     trigger = order.trigger_price
-    if trigger is None:
-        off = _bps(order.price, mark)
-        return Outcome(
-            off <= band,
-            f"{off:.2f}",
-            fmt(band),
-            f"price {fmt(order.price)} is {off:.2f} bps from mark {fmt(mark)}, band {fmt(band)}",
+    anchor, reference = ("mark", mark) if trigger is None else ("trigger", trigger)
+    off = _bps(order.price, reference)
+    parts = [(off, band, f"price {fmt(order.price)} is {off:.2f} bps from {anchor} {fmt(reference)}")]
+    if trigger is not None:
+        reach = _bps(trigger, mark)
+        parts.append((reach, trigger_band, f"trigger is {reach:.2f} bps from mark {fmt(mark)}"))
+    fill = _expected_fill(order, mark)
+    for name, px in _declared_levels(order):
+        reach = _bps(px, fill)
+        parts.append(
+            (reach, trigger_band, f"{name} {fmt(px)} is {reach:.2f} bps from expected fill {fmt(fill)}")
         )
-    trigger_band = dec(ctx.limits.trigger_band_bps)
-    off, reach = _bps(order.price, trigger), _bps(trigger, mark)
     return Outcome(
-        off <= band and reach <= trigger_band,
-        f"{off:.2f}, {reach:.2f}",
-        f"{fmt(band)}, {fmt(trigger_band)}",
-        f"price {fmt(order.price)} is {off:.2f} bps from trigger {fmt(trigger)}, band {fmt(band)}; "
-        f"trigger is {reach:.2f} bps from mark {fmt(mark)}, band {fmt(trigger_band)}",
+        all(value <= limit for value, limit, _ in parts),
+        ", ".join(f"{value:.2f}" for value, _, _ in parts),
+        ", ".join(fmt(limit) for _, limit, _ in parts),
+        "; ".join(f"{message}, band {fmt(limit)}" for _, limit, message in parts),
     )
 
 
@@ -232,19 +243,24 @@ def _stop_required(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outco
 
 def _stop_side(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
     is_trigger = order.order_type in TRIGGER_TYPES
-    if order.stop_loss is None and not is_trigger:
+    if not _declared_levels(order) and not is_trigger:
         return Outcome(True, "-", "-", "no stop to check")
     mark = ctx.marks.get(order.symbol)
     if mark is None:
         return _no_mark(order)
     buy = order.side == "buy"
     problems: list[str] = []
-    if order.stop_loss is not None:
-        bound = min(order.price, mark) if buy else max(order.price, mark)
-        if not (order.stop_loss < bound if buy else order.stop_loss > bound):
-            problems.append(
-                f"stop-loss {fmt(order.stop_loss)} must be {'below' if buy else 'above'} {fmt(bound)}"
-            )
+    bound = _expected_fill(order, mark)
+    if order.stop_loss is not None and not (order.stop_loss < bound if buy else order.stop_loss > bound):
+        problems.append(
+            f"stop-loss {fmt(order.stop_loss)} must be {'below' if buy else 'above'} {fmt(bound)}"
+        )
+    if order.take_profit is not None and not (
+        order.take_profit > bound if buy else order.take_profit < bound
+    ):
+        problems.append(
+            f"take-profit {fmt(order.take_profit)} must be {'above' if buy else 'below'} {fmt(bound)}"
+        )
     if is_trigger and order.trigger_price is not None:
         falls = (order.order_type == "stop_loss") == (not buy)
         if not (order.trigger_price < mark if falls else order.trigger_price > mark):
@@ -252,7 +268,9 @@ def _stop_side(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
                 f"{order.order_type} trigger {fmt(order.trigger_price)} must be "
                 f"{'below' if falls else 'above'} mark {fmt(mark)}"
             )
-    observed = fmt(order.trigger_price if order.trigger_price is not None else order.stop_loss)
+    observed = fmt(
+        next(px for px in (order.trigger_price, order.stop_loss, order.take_profit) if px is not None)
+    )
     return Outcome(
         not problems, observed, f"mark {fmt(mark)}", "; ".join(problems) or "stop is on the correct side"
     )
