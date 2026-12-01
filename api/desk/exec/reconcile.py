@@ -11,7 +11,7 @@ from desk.exec.venue import VenueRejected
 
 @dataclass
 class ReconcileReport:
-    report_id: int
+    report_id: int | None
     applied: list[dict] = field(default_factory=list)
     diffs: list[dict] = field(default_factory=list)
     protection: dict[str, str] = field(default_factory=dict)
@@ -158,12 +158,22 @@ async def _positions(ex: Executor, now: datetime) -> list[dict]:
     return diffs
 
 
-async def reconcile(ex: Executor, trigger: str, actor: str) -> ReconcileReport:
+async def _last_diffs(ex: Executor) -> list | None:
+    row = await (
+        await ex.conn.execute(
+            "select diffs from desk.reconcile_reports where network = %s order by id desc limit 1",
+            (ex.network,),
+        )
+    ).fetchone()
+    return row["diffs"] if row else None
+
+
+async def reconcile(ex: Executor, trigger: str, actor: str, *, quiet: bool = False) -> ReconcileReport:
     async with ex.locked():
-        return await _reconcile(ex, trigger, actor)
+        return await _reconcile(ex, trigger, actor, quiet)
 
 
-async def _reconcile(ex: Executor, trigger: str, actor: str) -> ReconcileReport:
+async def _reconcile(ex: Executor, trigger: str, actor: str, quiet: bool) -> ReconcileReport:
     now = ex.now()
     await record_equity(ex.conn, ex.network, (await ex.venue.account()).equity, now)
     applied = await _settle(ex)
@@ -178,10 +188,12 @@ async def _reconcile(ex: Executor, trigger: str, actor: str) -> ReconcileReport:
     applied += await _journal(ex)
     diffs += await _unknown_venue_orders(ex)
     diffs += await _positions(ex, now)
-    report_id = await monitor.report(ex.conn, ex.network, trigger, diffs, applied)
-    if diffs:
-        await alert(
-            ex.conn, ex.network, "reconcile", "warn", f"reconcile {report_id}: {len(diffs)} difference(s)"
-        )
+    report_id = None
+    if not quiet or applied or diffs != await _last_diffs(ex):
+        report_id = await monitor.report(ex.conn, ex.network, trigger, diffs, applied)
+        if diffs:
+            await alert(
+                ex.conn, ex.network, "reconcile", "warn", f"reconcile {report_id}: {len(diffs)} difference(s)"
+            )
     protection = await protect.watchdog(ex, actor)
     return ReconcileReport(report_id=report_id, applied=applied, diffs=diffs, protection=protection)

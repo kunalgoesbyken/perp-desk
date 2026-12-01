@@ -87,6 +87,12 @@ paper:
     ETH: {market_index: 0, size_decimals: 4, price_decimals: 2, min_base_amount: 0.002, min_quote_amount: 10, maintenance_margin_fraction: 0.012}
     SOL: {market_index: 2, size_decimals: 3, price_decimals: 3, min_base_amount: 0.055, min_quote_amount: 10, maintenance_margin_fraction: 0.024}
 
+serve:
+  retention_every_s: 3600
+  backoff_min_s: 1
+  backoff_max_s: 60
+  shutdown_grace_s: 15
+
 mainnet_lock:
   phrase: unlock mainnet with real funds
 

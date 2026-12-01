@@ -227,6 +227,19 @@ class AlertsConfig(Strict):
     prefixes: dict[Network, str]
 
 
+class ServeConfig(Strict):
+    retention_every_s: int = Field(gt=0)
+    backoff_min_s: float = Field(gt=0)
+    backoff_max_s: float = Field(gt=0)
+    shutdown_grace_s: float = Field(gt=0)
+
+    @model_validator(mode="after")
+    def backoff_grows(self) -> "ServeConfig":
+        if self.backoff_min_s > self.backoff_max_s:
+            raise ValueError("backoff_min_s must not exceed backoff_max_s")
+        return self
+
+
 class MainnetLockConfig(Strict):
     phrase: str = Field(min_length=8)
 
@@ -320,3 +333,8 @@ def alerts(config_dir: Path = CONFIG_DIR) -> AlertsConfig:
 @cache
 def mainnet_lock(config_dir: Path = CONFIG_DIR) -> MainnetLockConfig:
     return MainnetLockConfig.model_validate(desk(config_dir)["mainnet_lock"])
+
+
+@cache
+def serve(config_dir: Path = CONFIG_DIR) -> ServeConfig:
+    return ServeConfig.model_validate(desk(config_dir)["serve"])

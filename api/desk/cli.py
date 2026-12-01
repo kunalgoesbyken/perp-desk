@@ -1,5 +1,6 @@
 import asyncio
 import json
+import signal
 import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -8,14 +9,13 @@ from datetime import UTC, datetime
 
 import typer
 
-from desk import config, obs
+from desk import config, obs, serve
 from desk import settings as desk_settings
 from desk.data.backfill import backfill
 from desk.data.lighter_rest import build_rest
 from desk.data.news import http_client
 from desk.data.oi_archive import sync_oi
 from desk.data.quality import health
-from desk.data.recorder import Recorder
 from desk.db import connect, pool
 from desk.exec.factory import VenueUnavailable, build_venue
 from desk.exec.latency import latency_report
@@ -106,23 +106,14 @@ def sync_oi_cmd(days: int | None = typer.Option(None, help="Days back from yeste
 
 async def _record(seconds: float | None) -> None:
     settings = desk_settings.get()
-    networks = config.networks()
-    sources = [networks.reference_network]
-    if settings.network == "testnet":
-        sources.append("testnet")
     db_pool = pool(settings.database_url)
     await db_pool.open()
-    rests = {name: build_rest(name) for name in sources}
-    http = http_client()
     try:
-        async with asyncio.timeout(seconds):
-            await Recorder(db_pool, rests, networks.symbols, http=http).run()
+        async with serve.recorder(settings, db_pool) as recorder, asyncio.timeout(seconds):
+            await recorder.run()
     except TimeoutError:
         typer.echo("record stopped after the requested time")
     finally:
-        await http.aclose()
-        for rest in rests.values():
-            await rest.aclose()
         await db_pool.close()
 
 
@@ -132,6 +123,25 @@ def record_cmd(seconds: float | None = typer.Option(None, help="Stop after this 
         asyncio.run(_record(seconds))
     except KeyboardInterrupt:
         typer.echo("record stopped")
+
+
+async def _serve() -> None:
+    settings = desk_settings.get()
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: loop.call_soon_threadsafe(stop.set))
+    await serve.run(settings, serve.Health(network=settings.network), stop)
+
+
+@app.command("serve")
+def serve_cmd() -> None:
+    try:
+        asyncio.run(_serve())
+    except (serve.AlreadyServing, VenueUnavailable) as err:
+        typer.echo(str(err), err=True)
+        raise typer.Exit(1) from err
+    typer.echo("serve stopped")
 
 
 async def _health() -> str:
