@@ -4,8 +4,8 @@ from datetime import datetime
 from desk.alerts import alert
 from desk.exec import journal, monitor, protect
 from desk.exec.equity import record_equity
-from desk.exec.orders import transition
 from desk.exec.submit import Executor
+from desk.exec.venue import VenueRejected
 
 
 @dataclass
@@ -36,9 +36,36 @@ async def _unseen(ex: Executor, row: dict, next_nonce: int, now: datetime) -> tu
     if status != "unknown":
         return False, {**record, "tx_status": status}
     expired = {**record, "kind": "expired_unseen"}
-    await journal.mark(ex.conn, ex.network, tx["tx_hash"], "expired", error="never seen by the venue")
-    await transition(ex.conn, row["id"], "expired", "reconcile", expired)
+    await journal.expire(ex.conn, ex.network, tx["tx_hash"], row["id"], "reconcile", expired)
     return True, expired
+
+
+def _settled(row: dict, state: str, resends: int, error: str | None = None) -> dict:
+    return monitor.plain(
+        {
+            "kind": "journal_settled",
+            "order_id": row["order_id"],
+            "client_order_index": row["client_order_index"],
+            "tx_hash": row["tx_hash"],
+            "nonce": row["nonce"],
+            "journal_was": row["status"],
+            "order_state": state,
+            "resends": resends,
+            "error": error,
+        }
+    )
+
+
+async def _settle(ex: Executor) -> list[dict]:
+    settled: list[dict] = []
+    for row in await journal.stuck(ex.conn, ex.network, ex.venue.api_key_index):
+        try:
+            result = await ex.settle(row)
+        except VenueRejected as err:
+            settled.append(_settled(row, "rejected", 0, str(err)))
+            continue
+        settled.append(_settled(row, result.state, result.resends))
+    return settled
 
 
 async def _journal(ex: Executor) -> list[dict]:
@@ -106,10 +133,17 @@ async def _positions(ex: Executor, now: datetime) -> list[dict]:
 
 
 async def reconcile(ex: Executor, trigger: str, actor: str) -> ReconcileReport:
+    async with ex.locked():
+        return await _reconcile(ex, trigger, actor)
+
+
+async def _reconcile(ex: Executor, trigger: str, actor: str) -> ReconcileReport:
     now = ex.now()
     await record_equity(ex.conn, ex.network, (await ex.venue.account()).equity, now)
+    applied = await _settle(ex)
     synced = await monitor.sync(ex.conn, ex.venue, "reconcile")
-    applied, diffs = list(synced.applied), list(synced.diffs)
+    applied += synced.applied
+    diffs = list(synced.diffs)
     next_nonce = await ex.venue.next_nonce()
     for row in synced.missing:
         done, record = await _unseen(ex, row, next_nonce, now)

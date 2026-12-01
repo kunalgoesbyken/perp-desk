@@ -28,6 +28,15 @@ async def killed(conn: AsyncConnection, network: Network) -> bool:
     return bool(row["killed"])
 
 
+async def halted(conn: AsyncConnection, network: Network) -> bool:
+    row = await (
+        await conn.execute(
+            "select killed or locked as halted from desk.desk_state where network = %s", (network,)
+        )
+    ).fetchone()
+    return bool(row["halted"])
+
+
 async def record_signed(
     conn: AsyncConnection,
     network: Network,
@@ -88,6 +97,25 @@ async def mark(
             "sent_at = coalesce(%s, sent_at) where network = %s and tx_hash = %s",
             (status, error, sent_at, network, tx_hash),
         )
+
+
+async def expire(
+    conn: AsyncConnection, network: Network, tx_hash: str, order_id: UUID, source: str, record: dict
+) -> None:
+    async with conn.transaction():
+        await mark(conn, network, tx_hash, "expired", error=record["kind"])
+        await transition(conn, order_id, "expired", source, record)
+
+
+async def stuck(conn: AsyncConnection, network: Network, api_key_index: int) -> list[dict]:
+    return await (
+        await conn.execute(
+            "select j.*, o.client_order_index, o.md_ts from desk.tx_journal j "
+            "join desk.orders o on o.id = j.order_id where j.network = %s and j.api_key_index = %s "
+            "and j.status = any(%s) and o.state = 'submitted' order by j.id",
+            (network, api_key_index, UNRESOLVED),
+        )
+    ).fetchall()
 
 
 async def unresolved(conn: AsyncConnection, network: Network) -> list[dict]:
