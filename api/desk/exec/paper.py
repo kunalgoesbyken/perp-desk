@@ -16,6 +16,7 @@ from desk.exec import paper_engine as engine
 from desk.exec.units import MarketMeta, Side, closing_side, scale_order
 from desk.exec.venue import (
     INVALID_NONCE,
+    LIVE,
     Account,
     Fill,
     FillPage,
@@ -32,7 +33,6 @@ from desk.risk.models import TRIGGER_TYPES
 
 TX_CREATE_ORDER = 14
 HOUR = timedelta(hours=1)
-LIVE = ("open", "pending")
 
 
 def utcnow() -> datetime:
