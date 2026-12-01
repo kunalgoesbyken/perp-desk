@@ -91,6 +91,7 @@ class Prices(Strict):
 class Provider(Strict):
     base_url: str
     api_key_env: str
+    schema_unsupported: tuple[str, ...] = ()
 
 
 class ModelEntry(Strict):

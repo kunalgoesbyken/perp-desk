@@ -1,3 +1,5 @@
+import json
+from collections.abc import Collection
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -105,7 +107,7 @@ _DROPPED = {"title", "default"}
 _UNSUPPORTED = {"anyOf", "oneOf", "allOf", "not"}
 
 
-def strict_json_schema(model: type[BaseModel]) -> dict:
+def strict_json_schema(model: type[BaseModel], into_description: Collection[str] = ()) -> dict:
     raw = model.model_json_schema()
     defs = raw.pop("$defs", {})
 
@@ -120,7 +122,10 @@ def strict_json_schema(model: type[BaseModel]) -> dict:
         unsupported = _UNSUPPORTED & node.keys()
         if unsupported:
             raise ValueError(f"{model.__name__}: {sorted(unsupported)} is not allowed in strict schemas")
-        out = {k: walk(v) for k, v in node.items() if k not in _DROPPED | {"properties"}}
+        moved = {k: v for k, v in node.items() if k in into_description}
+        out = {k: walk(v) for k, v in node.items() if k not in _DROPPED | {"properties"} | moved.keys()}
+        if moved:
+            out["description"] = " ".join(filter(None, (out.get("description"), json.dumps(moved))))
         if "properties" in node:
             out["properties"] = {name: walk(prop) for name, prop in node["properties"].items()}
         if out.get("type") == "object":

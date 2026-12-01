@@ -183,14 +183,17 @@ def _client(provider: Provider, key: str, timeout_s: float) -> openai.AsyncOpenA
     return _clients[cache_key]
 
 
-def _prepare(mode: str, schema: type[BaseModel], messages: list[dict]) -> tuple[list[dict], dict]:
+def _prepare(
+    mode: str, schema: type[BaseModel], messages: list[dict], unsupported: tuple[str, ...]
+) -> tuple[list[dict], dict]:
+    json_schema = strict_json_schema(schema, unsupported)
     if mode == "json_schema":
         response_format = {
             "type": "json_schema",
-            "json_schema": {"name": schema.__name__, "strict": True, "schema": strict_json_schema(schema)},
+            "json_schema": {"name": schema.__name__, "strict": True, "schema": json_schema},
         }
         return list(messages), {"response_format": response_format}
-    schema_text = json.dumps(strict_json_schema(schema))
+    schema_text = json.dumps(json_schema)
     if mode == "json_object":
         system = {"role": "system", "content": JSON_OBJECT_INSTRUCTION + schema_text}
         return [system, *messages], {"response_format": {"type": "json_object"}}
@@ -307,7 +310,7 @@ async def _try_model(call: _Call, name: str, key: str, messages: list[dict]) -> 
     models = call.ctx.models
     entry = models.models[name]
     provider = models.providers[entry.provider]
-    thread, extra = _prepare(entry.output_mode, call.schema, messages)
+    thread, extra = _prepare(entry.output_mode, call.schema, messages, provider.schema_unsupported)
     for _ in range(models.client.max_repairs + 1):
         try:
             completion = await _complete(call, name, entry, provider, key, thread, extra)
