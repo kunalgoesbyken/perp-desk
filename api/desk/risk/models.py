@@ -19,11 +19,11 @@ Signed = Annotated[Decimal, Field(allow_inf_nan=False)]
 NonNegative = Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
 
 
-def _d(value: float | Decimal) -> Decimal:
+def dec(value: float | Decimal) -> Decimal:
     return Decimal(str(value))
 
 
-def _s(value: Decimal) -> str:
+def fmt(value: Decimal) -> str:
     return format(value, "f")
 
 
@@ -152,7 +152,7 @@ def reduce_only_violation(order: OrderRequest, position_base: Decimal) -> str | 
     if position_base == 0:
         return f"no {order.symbol} position to reduce"
     if (order.side == "sell") != (position_base > 0):
-        return f"a {order.side} would increase the {order.symbol} position of {_s(position_base)}"
+        return f"a {order.side} would increase the {order.symbol} position of {fmt(position_base)}"
     if order.size > abs(position_base):
-        return f"size {_s(order.size)} exceeds the {order.symbol} position of {_s(abs(position_base))}"
+        return f"size {fmt(order.size)} exceeds the {order.symbol} position of {fmt(abs(position_base))}"
     return None

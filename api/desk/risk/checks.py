@@ -10,8 +10,8 @@ from desk.risk.models import (
     OrderClass,
     OrderRequest,
     Outcome,
-    _d,
-    _s,
+    dec,
+    fmt,
     reduce_only_violation,
 )
 
@@ -23,7 +23,7 @@ def _resting(ctx: GateContext, symbol: str, side: Side) -> Decimal:
     )
 
 
-def _exposure(order: OrderRequest, ctx: GateContext) -> Exposure:
+def measure_exposure(order: OrderRequest, ctx: GateContext) -> Exposure:
     symbols = {p.symbol for p in ctx.positions} | {o.symbol for o in ctx.open_orders} | {order.symbol}
     pre_total = post_total = symbol_pre = symbol_post = ZERO
     missing: list[str] = []
@@ -61,7 +61,7 @@ def _no_mark(order: OrderRequest) -> Outcome:
 
 
 def _unvalued(ex: Exposure, limit: Decimal) -> Outcome:
-    return Outcome(False, "unknown", _s(limit), f"no mark to value exposure in {', '.join(ex.missing)}")
+    return Outcome(False, "unknown", fmt(limit), f"no mark to value exposure in {', '.join(ex.missing)}")
 
 
 def _kill_switch(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
@@ -96,7 +96,7 @@ def _symbol_allowlist(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Ou
 def _max_order_notional(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
     cap = ctx.limits.chop_size_cap
     chop_high = ctx.chop_score is None or ctx.chop_score > cap.threshold
-    limit = _d(ctx.limits.max_order_notional_usd) * (_d(cap.multiplier) if chop_high else 1)
+    limit = dec(ctx.limits.max_order_notional_usd) * (dec(cap.multiplier) if chop_high else 1)
     mark = ctx.marks.get(order.symbol)
     reference = max(p for p in (order.price, order.trigger_price, mark) if p is not None)
     notional = order.size * reference
@@ -104,59 +104,59 @@ def _max_order_notional(order: OrderRequest, ctx: GateContext, ex: Exposure) -> 
     cap_note = f" ({why}, cap x{cap.multiplier})" if chop_high else ""
     return Outcome(
         notional <= limit,
-        _s(notional),
-        _s(limit),
-        f"order notional {_s(notional)} at {_s(reference)} against limit {_s(limit)}{cap_note}",
+        fmt(notional),
+        fmt(limit),
+        f"order notional {fmt(notional)} at {fmt(reference)} against limit {fmt(limit)}{cap_note}",
     )
 
 
 def _max_position_per_symbol(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
-    limit = _d(ctx.limits.max_position_usd_per_symbol)
+    limit = dec(ctx.limits.max_position_usd_per_symbol)
     if order.symbol in ex.missing:
         return _no_mark(order)
     ok = _within(ex.symbol_post, limit, ex.symbol_pre)
     return Outcome(
         ok,
-        _s(ex.symbol_post),
-        _s(limit),
-        f"post-trade {order.symbol} position {_s(ex.symbol_post)} against limit {_s(limit)}",
+        fmt(ex.symbol_post),
+        fmt(limit),
+        f"post-trade {order.symbol} position {fmt(ex.symbol_post)} against limit {fmt(limit)}",
     )
 
 
 def _max_total_exposure(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
-    limit = _d(ctx.limits.max_total_exposure_usd)
+    limit = dec(ctx.limits.max_total_exposure_usd)
     if ex.missing:
         return _unvalued(ex, limit)
     ok = _within(ex.total_post, limit, ex.total_pre)
     return Outcome(
         ok,
-        _s(ex.total_post),
-        _s(limit),
-        f"post-trade total exposure {_s(ex.total_post)} against limit {_s(limit)}",
+        fmt(ex.total_post),
+        fmt(limit),
+        f"post-trade total exposure {fmt(ex.total_post)} against limit {fmt(limit)}",
     )
 
 
 def _max_leverage(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
-    limit = _d(ctx.limits.max_leverage)
+    limit = dec(ctx.limits.max_leverage)
     if ex.missing:
         return _unvalued(ex, limit)
     if ctx.equity <= 0:
-        return Outcome(False, "unknown", _s(limit), f"equity {_s(ctx.equity)} is not positive")
+        return Outcome(False, "unknown", fmt(limit), f"equity {fmt(ctx.equity)} is not positive")
     effective = ex.total_post / ctx.equity
     before = ex.total_pre / ctx.equity
     ok = order.leverage <= limit and _within(effective, limit, before)
     return Outcome(
         ok,
-        _s(effective),
-        _s(limit),
-        f"effective post-trade leverage {effective:.4f}, requested {_s(order.leverage)}, limit {_s(limit)}",
+        fmt(effective),
+        fmt(limit),
+        f"effective post-trade leverage {effective:.4f}, requested {fmt(order.leverage)}, limit {fmt(limit)}",
     )
 
 
 def _max_daily_loss(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
-    limit = _d(ctx.limits.max_daily_loss_usd)
+    limit = dec(ctx.limits.max_daily_loss_usd)
     loss = -ctx.daily_pnl
-    return Outcome(loss < limit, _s(loss), _s(limit), f"loss today {_s(loss)} against limit {_s(limit)}")
+    return Outcome(loss < limit, fmt(loss), fmt(limit), f"loss today {fmt(loss)} against limit {fmt(limit)}")
 
 
 def _bps(price: Decimal, anchor: Decimal) -> Decimal:
@@ -164,7 +164,7 @@ def _bps(price: Decimal, anchor: Decimal) -> Decimal:
 
 
 def _price_band(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
-    band = _d(ctx.limits.price_band_bps)
+    band = dec(ctx.limits.price_band_bps)
     mark = ctx.marks.get(order.symbol)
     if mark is None:
         return _no_mark(order)
@@ -174,48 +174,49 @@ def _price_band(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
         return Outcome(
             off <= band,
             f"{off:.2f}",
-            _s(band),
-            f"price {_s(order.price)} is {off:.2f} bps from mark {_s(mark)}, band {_s(band)}",
+            fmt(band),
+            f"price {fmt(order.price)} is {off:.2f} bps from mark {fmt(mark)}, band {fmt(band)}",
         )
-    trigger_band = _d(ctx.limits.trigger_band_bps)
+    trigger_band = dec(ctx.limits.trigger_band_bps)
     off, reach = _bps(order.price, trigger), _bps(trigger, mark)
     return Outcome(
         off <= band and reach <= trigger_band,
         f"{off:.2f}, {reach:.2f}",
-        f"{_s(band)}, {_s(trigger_band)}",
-        f"price {_s(order.price)} is {off:.2f} bps from trigger {_s(trigger)}, band {_s(band)}; "
-        f"trigger is {reach:.2f} bps from mark {_s(mark)}, band {_s(trigger_band)}",
+        f"{fmt(band)}, {fmt(trigger_band)}",
+        f"price {fmt(order.price)} is {off:.2f} bps from trigger {fmt(trigger)}, band {fmt(band)}; "
+        f"trigger is {reach:.2f} bps from mark {fmt(mark)}, band {fmt(trigger_band)}",
     )
 
 
 def _rebase_sanity(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
-    max_bps = _d(ctx.limits.rebase_max_bps)
-    max_age = _d(ctx.limits.ref_mark_max_age_s)
+    max_bps = dec(ctx.limits.rebase_max_bps)
+    max_age = dec(ctx.limits.ref_mark_max_age_s)
     mark, ref = ctx.marks.get(order.symbol), ctx.ref_marks.get(order.symbol)
     if mark is None or ref is None:
-        return Outcome(False, "none", _s(max_bps), f"no target and reference marks for {order.symbol}")
+        return Outcome(False, "none", fmt(max_bps), f"no target and reference marks for {order.symbol}")
     if ctx.ref_mark_age_s is None:
-        return Outcome(False, "none", _s(max_age), "reference mark age is unknown")
+        return Outcome(False, "none", fmt(max_age), "reference mark age is unknown")
     deviation = _bps(mark, ref)
     ok = deviation <= max_bps and ctx.ref_mark_age_s <= max_age
     return Outcome(
         ok,
-        f"{deviation:.2f} bps, ref mark {_s(ctx.ref_mark_age_s)}s old",
-        f"{_s(max_bps)} bps, {_s(max_age)}s",
-        f"target mark {_s(mark)} is {deviation:.2f} bps from reference mark {_s(ref)} (max {_s(max_bps)}), "
-        f"reference mark {_s(ctx.ref_mark_age_s)}s old (max {_s(max_age)}s)",
+        f"{deviation:.2f} bps, ref mark {fmt(ctx.ref_mark_age_s)}s old",
+        f"{fmt(max_bps)} bps, {fmt(max_age)}s",
+        f"target mark {fmt(mark)} is {deviation:.2f} bps from reference mark {fmt(ref)} "
+        f"(max {fmt(max_bps)}), "
+        f"reference mark {fmt(ctx.ref_mark_age_s)}s old (max {fmt(max_age)}s)",
     )
 
 
 def _stale_data(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
-    limit = _d(ctx.limits.stale_mark_s)
+    limit = dec(ctx.limits.stale_mark_s)
     if ctx.marks.get(order.symbol) is None or ctx.mark_age_s is None:
-        return Outcome(False, "none", _s(limit), f"no fresh target mark for {order.symbol}")
+        return Outcome(False, "none", fmt(limit), f"no fresh target mark for {order.symbol}")
     return Outcome(
         ctx.mark_age_s <= limit,
-        _s(ctx.mark_age_s),
-        _s(limit),
-        f"target mark is {_s(ctx.mark_age_s)}s old, limit {_s(limit)}s",
+        fmt(ctx.mark_age_s),
+        fmt(limit),
+        f"target mark is {fmt(ctx.mark_age_s)}s old, limit {fmt(limit)}s",
     )
 
 
@@ -223,7 +224,7 @@ def _stop_required(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outco
     has = order.stop_loss is not None
     return Outcome(
         has,
-        _s(order.stop_loss) if has else "none",
+        fmt(order.stop_loss) if has else "none",
         "a stop-loss",
         "opening order carries a stop-loss" if has else "opening order has no stop-loss",
     )
@@ -242,18 +243,18 @@ def _stop_side(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
         bound = min(order.price, mark) if buy else max(order.price, mark)
         if not (order.stop_loss < bound if buy else order.stop_loss > bound):
             problems.append(
-                f"stop-loss {_s(order.stop_loss)} must be {'below' if buy else 'above'} {_s(bound)}"
+                f"stop-loss {fmt(order.stop_loss)} must be {'below' if buy else 'above'} {fmt(bound)}"
             )
     if is_trigger and order.trigger_price is not None:
         falls = (order.order_type == "stop_loss") == (not buy)
         if not (order.trigger_price < mark if falls else order.trigger_price > mark):
             problems.append(
-                f"{order.order_type} trigger {_s(order.trigger_price)} must be "
-                f"{'below' if falls else 'above'} mark {_s(mark)}"
+                f"{order.order_type} trigger {fmt(order.trigger_price)} must be "
+                f"{'below' if falls else 'above'} mark {fmt(mark)}"
             )
-    observed = _s(order.trigger_price if order.trigger_price is not None else order.stop_loss)
+    observed = fmt(order.trigger_price if order.trigger_price is not None else order.stop_loss)
     return Outcome(
-        not problems, observed, f"mark {_s(mark)}", "; ".join(problems) or "stop is on the correct side"
+        not problems, observed, f"mark {fmt(mark)}", "; ".join(problems) or "stop is on the correct side"
     )
 
 
@@ -265,14 +266,14 @@ def _venue_rules(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome
         scaled = order.scaled(meta)
     except UnitsError as err:
         return Outcome(False, "invalid", "venue rules", str(err))
-    floor = _d(ctx.limits.min_notional_usd) if order.order_class == "opening" else ZERO
+    floor = dec(ctx.limits.min_notional_usd) if order.order_class == "opening" else ZERO
     ok = scaled.notional >= floor
     return Outcome(
         ok,
-        _s(scaled.notional),
-        _s(max(floor, meta.min_quote_amount)),
+        fmt(scaled.notional),
+        fmt(max(floor, meta.min_quote_amount)),
         f"after scaling: base {scaled.base_amount}, price {scaled.price}, "
-        f"notional {_s(scaled.notional)}, minimum {_s(floor)}",
+        f"notional {fmt(scaled.notional)}, minimum {fmt(floor)}",
     )
 
 
@@ -294,7 +295,10 @@ def _reduce_only_valid(order: OrderRequest, ctx: GateContext, ex: Exposure) -> O
     held = ctx.position_base(order.symbol)
     problem = reduce_only_violation(order, held)
     return Outcome(
-        problem is None, _s(order.size), _s(abs(held)), problem or "reduces the position without exceeding it"
+        problem is None,
+        fmt(order.size),
+        fmt(abs(held)),
+        problem or "reduces the position without exceeding it",
     )
 
 

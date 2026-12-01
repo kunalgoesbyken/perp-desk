@@ -5,7 +5,7 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 
 from desk.config import Network
-from desk.risk.checks import CHECKS, SKIPPED, _exposure
+from desk.risk.checks import CHECKS, SKIPPED, measure_exposure
 from desk.risk.models import (
     Approval,
     CheckResult,
@@ -74,7 +74,7 @@ def check(order: OrderRequest, ctx: GateContext) -> GateResult:
     meta = ctx.markets.get(order.symbol)
     if meta is not None and meta.symbol != order.symbol:
         raise ValueError(f"meta for {meta.symbol} was supplied under {order.symbol}")
-    exposure = _exposure(order, ctx)
+    exposure = measure_exposure(order, ctx)
     skipped = SKIPPED[order.order_class]
     results: list[CheckResult] = []
     for name, fn in CHECKS:
@@ -218,7 +218,7 @@ def _verified(
         raise GateRejected(fresh.failed)
 
 
-def _approval_is_valid(approval: Approval, audit_id: int, ctx: GateContext, now: datetime) -> None:
+def validate_approval(approval: Approval, audit_id: int, ctx: GateContext, now: datetime) -> None:
     if approval.audit_id != audit_id:
         raise ApprovalInvalid("approval was given for another gate decision")
     if approval.approved_at > now:
@@ -241,7 +241,7 @@ def approve(
     if result.requires_approval and approval is None:
         raise ApprovalRequired(f"{ctx.network} orders need a recorded approval")
     if approval is not None:
-        _approval_is_valid(approval, audit_id, ctx, now)
+        validate_approval(approval, audit_id, ctx, now)
     return ApprovedOrder(
         _token=_TOKEN,
         order=order,

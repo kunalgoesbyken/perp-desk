@@ -16,10 +16,10 @@ from desk.risk.gate import (
     GateRejected,
     GateResult,
     ProtectiveOrder,
-    _approval_is_valid,
     approve,
     check,
     record,
+    validate_approval,
 )
 from desk.risk.models import (
     Approval,
@@ -121,7 +121,7 @@ def _require_approval(issued: Issued, ctx: GateContext, now: datetime) -> None:
     approval = issued.approval if isinstance(issued, ApprovedOrder) else None
     if approval is None:
         raise ApprovalRequired(f"{ctx.network} orders need a recorded approval")
-    _approval_is_valid(approval, issued.audit_id, ctx, now)
+    validate_approval(approval, issued.audit_id, ctx, now)
 
 
 async def issue(
