@@ -81,6 +81,7 @@ async def kill(ex: Executor, *, flatten: bool, actor: str) -> KillReport:
             report.flattened = not report.residual
             await cancel_until_empty(ex)
         else:
+            await monitor.sync(ex.conn, ex.venue, "kill")
             report.protection = await protect.watchdog(ex, actor)
     await monitor.sync(ex.conn, ex.venue, "kill")
     summary = (

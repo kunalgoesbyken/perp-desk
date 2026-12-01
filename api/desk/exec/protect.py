@@ -38,8 +38,10 @@ class Levels:
 async def levels(conn: AsyncConnection, network: Network, symbol: str, side: Side) -> Levels:
     row = await (
         await conn.execute(
-            "select id, stop_px, tp_px from desk.order_groups where network = %s and symbol = %s "
-            "and side = %s and stop_px is not null order by created_at desc limit 1",
+            "select g.id, g.stop_px, g.tp_px from desk.order_groups g where g.network = %s and g.symbol = %s "
+            "and g.side = %s and g.stop_px is not null and exists (select 1 from desk.orders o "
+            "where o.group_id = g.id and o.role = 'entry' and o.filled_base > 0) "
+            "order by g.created_at desc limit 1",
             (network, symbol, side),
         )
     ).fetchone()
