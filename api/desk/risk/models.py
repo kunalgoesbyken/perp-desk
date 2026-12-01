@@ -9,6 +9,7 @@ from desk.exec.units import MarketMeta, OrderType, ScaledOrder, Side, scale_orde
 
 OrderClass = Literal["opening", "reduce_only", "protective"]
 Tif = Literal["ioc", "gtt", "post_only"]
+ApprovalSource = Literal["ui", "chat_card", "cli"]
 TRIGGER_TYPES = ("stop_loss", "take_profit")
 PROTECTIVE_TYPES = (*TRIGGER_TYPES, "market")
 ZERO = Decimal(0)
@@ -83,7 +84,7 @@ class OpenOrder(Strict):
 
 class Approval(Strict):
     actor: str = Field(min_length=1)
-    source: Literal["ui", "chat_card", "cli"]
+    source: ApprovalSource
     approved_at: AwareDatetime
     audit_id: int = Field(gt=0)
 

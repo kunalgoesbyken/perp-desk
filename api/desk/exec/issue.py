@@ -1,7 +1,6 @@
 from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
 from uuid import UUID
 
 from psycopg import AsyncConnection
@@ -22,10 +21,17 @@ from desk.risk.gate import (
     check,
     record,
 )
-from desk.risk.models import Approval, CheckResult, GateContext, OpenOrder, OrderRequest, Position
+from desk.risk.models import (
+    Approval,
+    ApprovalSource,
+    CheckResult,
+    GateContext,
+    OpenOrder,
+    OrderRequest,
+    Position,
+)
 from desk.signals.chop import SIGNAL_NAME
 
-ApprovalSource = Literal["ui", "chat_card", "cli"]
 EXECUTOR = "executor"
 BASELINE_CHECK = "daily_loss_baseline"
 
