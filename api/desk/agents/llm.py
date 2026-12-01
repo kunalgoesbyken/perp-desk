@@ -1,8 +1,6 @@
-import asyncio
 import json
 import os
 import time
-from collections import deque
 from collections.abc import Awaitable, Callable
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
@@ -19,8 +17,8 @@ from desk import config, obs, settings
 from desk.agents.budget import RunBudget, estimate_tokens
 from desk.agents.schemas import strict_json_schema
 from desk.config import ModelEntry, ModelsFile, Prices, Provider
+from desk.data.ratelimit import RateLimiter
 
-RATE_WINDOW_S = 60.0
 RETRYABLE = (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError)
 
 JSON_OBJECT_INSTRUCTION = "Reply with one json object that matches this JSON schema and nothing else:\n"
@@ -120,32 +118,13 @@ def db_recorder(connection: Callable[[], AbstractAsyncContextManager[AsyncConnec
     return record
 
 
-class RateLimiter:
-    def __init__(self, rpm: int, window_s: float = RATE_WINDOW_S) -> None:
-        self.rpm = rpm
-        self.window_s = window_s
-        self._stamps: deque[float] = deque()
-        self._lock = asyncio.Lock()
-
-    async def acquire(self) -> None:
-        async with self._lock:
-            while True:
-                now = time.monotonic()
-                while self._stamps and self._stamps[0] <= now - self.window_s:
-                    self._stamps.popleft()
-                if len(self._stamps) < self.rpm:
-                    self._stamps.append(now)
-                    return
-                await asyncio.sleep(self._stamps[0] + self.window_s - now)
-
-
 _limiters: dict[str, RateLimiter] = {}
 _clients: dict[tuple[str, str, float], openai.AsyncOpenAI] = {}
 
 
 def limiter_for(model: str, rpm: int) -> RateLimiter:
     if model not in _limiters:
-        _limiters[model] = RateLimiter(rpm)
+        _limiters[model] = RateLimiter(rpm, 0)
     return _limiters[model]
 
 

@@ -1,12 +1,16 @@
 import asyncio
 import time
 
+import pytest
+
 from desk.agents import llm
-from desk.agents.llm import RateLimiter
+from desk.data import ratelimit
+from desk.data.ratelimit import RateLimiter
 
 
-async def test_rate_limiter_spaces_calls_inside_the_window() -> None:
-    limiter = RateLimiter(rpm=3, window_s=0.3)
+async def test_rate_limiter_spaces_calls_inside_the_window(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(ratelimit, "WINDOW_S", 0.3)
+    limiter = RateLimiter(3, 0)
     stamps: list[float] = []
 
     async def call() -> None:
