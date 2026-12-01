@@ -33,6 +33,7 @@ dev = [
   "hypothesis>=6.140",
   "respx>=0.22",
   "ruff>=0.13",
+  "pyarrow>=21.0",
 ]
 
 [project.scripts]

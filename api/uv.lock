@@ -361,6 +361,7 @@ sync = [
 [package.dev-dependencies]
 dev = [
     { name = "hypothesis" },
+    { name = "pyarrow" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "respx" },
@@ -394,6 +395,7 @@ provides-extras = ["sync"]
 [package.metadata.requires-dev]
 dev = [
     { name = "hypothesis", specifier = ">=6.140" },
+    { name = "pyarrow", specifier = ">=21.0" },
     { name = "pytest", specifier = ">=8.4" },
     { name = "pytest-asyncio", specifier = ">=1.2" },
     { name = "respx", specifier = ">=0.22" },
