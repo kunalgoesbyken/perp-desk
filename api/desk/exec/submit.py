@@ -180,10 +180,8 @@ class Executor:
         await journal.mark(
             self.conn, self.network, tx.tx_hash, "unknown", error="kill switch stopped resends"
         )
-        await transition(
-            self.conn, order.id, "cancelled", "kill_switch", {"tx_hash": tx.tx_hash, "resends": resends}
-        )
-        return Submitted(order.id, order.client_order_index, tx.tx_hash, "cancelled", None, None, resends)
+        log.warning("submit.resend_stopped_by_kill", tx_hash=tx.tx_hash, order_id=str(order.id))
+        return Submitted(order.id, order.client_order_index, tx.tx_hash, "submitted", None, None, resends)
 
     async def _nonce_moved(self, tx: SignedTx, order: OrderRef, resends: int) -> Submitted:
         found = (await self.venue.orders_by_coi([order.client_order_index])).get(order.client_order_index)
