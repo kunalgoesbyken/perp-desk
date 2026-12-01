@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta
 from uuid import UUID
 
-from psycopg import AsyncConnection
+from psycopg import AsyncConnection, sql
 from psycopg.types.json import Jsonb
 
 STATES = (
@@ -30,8 +30,10 @@ EDGES: dict[str, frozenset[str]] = {
     "expired": frozenset(),
 }
 
+LIVE_STATES = ("submitted", "acknowledged", "partially_filled")
 SUBMITTABLE_APPROVALS = frozenset({"not_required", "approved"})
 CLOSED_APPROVAL = {"rejected": "rejected", "cancelled": "rejected", "expired": "expired"}
+VENUE_FIELDS = frozenset({"venue_order_index", "filled_base", "avg_fill_px", "md_ts", "ack_ts", "latency_ms"})
 
 
 class IllegalTransition(Exception):
@@ -45,17 +47,29 @@ class UnknownOrder(LookupError):
     pass
 
 
-async def _apply(conn: AsyncConnection, row: dict, to_state: str, source: str, details: dict | None) -> None:
+async def _apply(
+    conn: AsyncConnection,
+    row: dict,
+    to_state: str,
+    source: str,
+    details: dict | None,
+    fields: dict | None = None,
+) -> None:
     from_state, approval = row["state"], row["approval_status"]
     if to_state not in EDGES[from_state]:
         raise IllegalTransition(from_state, to_state)
     if to_state == "submitted" and approval not in SUBMITTABLE_APPROVALS:
         raise IllegalTransition(from_state, to_state, f"approval is {approval}")
+    unknown = set(fields or {}) - VENUE_FIELDS
+    if unknown:
+        raise ValueError(f"not a venue field: {sorted(unknown)}")
     if approval == "pending":
         approval = CLOSED_APPROVAL.get(to_state, approval)
+    values = {"state": to_state, "approval_status": approval, **(fields or {})}
+    columns = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(k)) for k in values)
     await conn.execute(
-        "update desk.orders set state = %s, approval_status = %s, updated_at = now() where id = %s",
-        (to_state, approval, row["id"]),
+        sql.SQL("update desk.orders set {}, updated_at = now() where id = %s").format(columns),
+        (*values.values(), row["id"]),
     )
     await conn.execute(
         "insert into desk.order_events (order_id, from_state, to_state, source, details) "
@@ -65,7 +79,12 @@ async def _apply(conn: AsyncConnection, row: dict, to_state: str, source: str, d
 
 
 async def transition(
-    conn: AsyncConnection, order_id: UUID, to_state: str, source: str, details: dict | None = None
+    conn: AsyncConnection,
+    order_id: UUID,
+    to_state: str,
+    source: str,
+    details: dict | None = None,
+    fields: dict | None = None,
 ) -> None:
     if to_state not in EDGES:
         raise IllegalTransition(None, to_state, "unknown state")
@@ -77,7 +96,7 @@ async def transition(
         ).fetchone()
         if row is None:
             raise UnknownOrder(str(order_id))
-        await _apply(conn, row, to_state, source, details)
+        await _apply(conn, row, to_state, source, details, fields)
 
 
 async def claim_approval(
