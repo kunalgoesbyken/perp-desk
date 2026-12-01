@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     deepseek_api_key: SecretStr | None = None
+    anthropic_api_key: SecretStr | None = None
     lighter_testnet_account_index: int | None = None
     lighter_testnet_service_api_private_key: SecretStr | None = None
     lighter_testnet_cli_api_private_key: SecretStr | None = None
@@ -55,6 +56,7 @@ class Settings(BaseSettings):
                 self.gemini_api_key,
                 self.openai_api_key,
                 self.deepseek_api_key,
+                self.anthropic_api_key,
             )
             if s is not None
         ]
