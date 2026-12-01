@@ -161,19 +161,32 @@ def _max_daily_loss(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outc
     return Outcome(loss < limit, _s(loss), _s(limit), f"loss today {_s(loss)} against limit {_s(limit)}")
 
 
+def _bps(price: Decimal, anchor: Decimal) -> Decimal:
+    return abs(price / anchor - 1) * BPS
+
+
 def _price_band(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
     band = _d(ctx.limits.price_band_bps)
     mark = ctx.marks.get(order.symbol)
     if mark is None:
         return _no_mark(order)
-    anchors = {"mark": mark}
-    if order.trigger_price is not None:
-        anchors["trigger"] = order.trigger_price
-    deviations = {name: abs(order.price / anchor - 1) * BPS for name, anchor in anchors.items()}
-    worst = max(deviations.values())
-    detail = ", ".join(f"{d:.2f} bps from {name} {_s(anchors[name])}" for name, d in deviations.items())
+    trigger = order.trigger_price
+    if trigger is None:
+        off = _bps(order.price, mark)
+        return Outcome(
+            off <= band,
+            f"{off:.2f}",
+            _s(band),
+            f"price {_s(order.price)} is {off:.2f} bps from mark {_s(mark)}, band {_s(band)}",
+        )
+    trigger_band = _d(ctx.limits.trigger_band_bps)
+    off, reach = _bps(order.price, trigger), _bps(trigger, mark)
     return Outcome(
-        worst <= band, f"{worst:.2f}", _s(band), f"price {_s(order.price)} is {detail}, band {_s(band)}"
+        off <= band and reach <= trigger_band,
+        f"{off:.2f}, {reach:.2f}",
+        f"{_s(band)}, {_s(trigger_band)}",
+        f"price {_s(order.price)} is {off:.2f} bps from trigger {_s(trigger)}, band {_s(band)}; "
+        f"trigger is {reach:.2f} bps from mark {_s(mark)}, band {_s(trigger_band)}",
     )
 
 

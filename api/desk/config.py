@@ -35,6 +35,7 @@ class Limits(Strict):
     max_leverage: float
     max_daily_loss_usd: float
     price_band_bps: float
+    trigger_band_bps: float
     rebase_max_bps: float
     ref_mark_max_age_s: float
     stale_mark_s: float

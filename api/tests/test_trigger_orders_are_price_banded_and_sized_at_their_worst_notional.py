@@ -23,8 +23,8 @@ def test_a_limit_far_from_its_trigger_is_rejected_even_when_the_trigger_is_near_
     assert _failed(check(_stop(price=D("57700")), ctx(positions=HELD))) == ["price_band"]
 
 
-def test_a_limit_far_from_the_mark_is_rejected_even_when_it_hugs_the_trigger() -> None:
-    tight = ctx(positions=HELD, limit_changes={"price_band_bps": 50})
+def test_a_trigger_far_from_the_mark_is_rejected_even_when_the_limit_hugs_it() -> None:
+    tight = ctx(positions=HELD, limit_changes={"trigger_band_bps": 50})
     assert _failed(check(_stop(), tight)) == ["price_band"]
 
 
