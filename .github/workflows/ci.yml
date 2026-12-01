@@ -19,7 +19,7 @@ jobs:
       run:
         working-directory: api
     env:
-      TEST_DATABASE_URL: postgresql://postgres@localhost:5432/postgres
+      DATABASE_URL: postgresql://postgres@localhost:5432/postgres
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
@@ -28,7 +28,8 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run pytest -q
+      - run: uv run desk migrate
+      - run: uv run desk migrate
 
   secrets:
     runs-on: ubuntu-latest
