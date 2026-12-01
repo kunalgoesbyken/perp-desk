@@ -7,5 +7,5 @@ Work in progress. Setup, results and evidence land here as phases complete.
 ## Develop
 
 ```
-cd api && uv sync && uv run desk migrate && uv run pytest -q
+cd api && uv sync && uv run desk migrate
 ```

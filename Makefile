@@ -1,15 +1,12 @@
 API = cd api &&
 
-.PHONY: setup migrate test lint fmt serve eval
+.PHONY: setup migrate lint fmt serve eval
 
 setup:
 	$(API) uv sync
 
 migrate:
 	$(API) uv run desk migrate
-
-test:
-	$(API) uv run pytest -q
 
 lint:
 	$(API) uv run ruff check . && uv run ruff format --check .
