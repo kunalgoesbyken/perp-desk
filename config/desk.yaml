@@ -6,6 +6,7 @@ recorder:
   market_ctx_every_s: 10
   book_top_every_s: 60
   book_levels: 10
+  book_orders_fetch: 50
   candles_1m_every_s: 300
   ws_ping_s: 50
   feed_status_every_s: 5

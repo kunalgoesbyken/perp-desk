@@ -18,7 +18,7 @@ STATS_CHANNEL = "market_stats"
 STATS_TYPES = frozenset({"subscribed/market_stats", "update/market_stats"})
 PING = json.dumps({"type": "ping"})
 
-OnStats = Callable[[str, dict[str, Any], datetime], Awaitable[None]]
+OnStats = Callable[[str, dict[str, Any], datetime, datetime], Awaitable[None]]
 OnReconnect = Callable[[], Awaitable[None]]
 
 
@@ -132,7 +132,11 @@ class LighterWS:
         if symbol is None:
             return
         await self._status.seen(STATS_CHANNEL, symbol)
+        recv_ts = datetime.now(UTC)
+        server_ts = (
+            datetime.fromtimestamp(message["timestamp"] / 1000, UTC) if "timestamp" in message else recv_ts
+        )
         try:
-            await self._on_stats(symbol, stats, datetime.now(UTC))
+            await self._on_stats(symbol, stats, server_ts, recv_ts)
         except Exception:
             log.exception("ws.stats_handler_failed", symbol=symbol)

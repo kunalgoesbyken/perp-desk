@@ -16,7 +16,7 @@ async def test_a_burst_of_messages_writes_feed_status_once_per_symbol_per_interv
     done = asyncio.Event()
     handled = 0
 
-    async def on_stats(symbol: str, stats: dict, recv) -> None:
+    async def on_stats(symbol: str, stats: dict, server_ts, recv) -> None:
         nonlocal handled
         handled += 1
         if handled == len(burst):
@@ -56,7 +56,7 @@ async def test_noise_is_ignored_and_the_ping_goes_out_on_schedule(own_dsn: str) 
     got = asyncio.Event()
     sleeps: list[float] = []
 
-    async def on_stats(symbol: str, stats: dict, recv) -> None:
+    async def on_stats(symbol: str, stats: dict, server_ts, recv) -> None:
         seen.append(symbol)
         got.set()
 

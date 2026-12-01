@@ -33,6 +33,7 @@ class Dataset:
     key_column: sql.Identifier
     interval: str | None
     step: timedelta
+    lag: timedelta
     page: int
     fetch: Fetch
     store: Store
@@ -101,6 +102,7 @@ def datasets(rest: LighterRest, intervals: Sequence[str], *, funding: bool = Tru
             key_column=sql.Identifier("open_time"),
             interval=interval,
             step=interval_delta(interval),
+            lag=interval_delta(interval),
             page=cfg["candles_per_page"],
             fetch=lambda symbol, start, end: rest.candles(symbol, interval, start, end),
             store=store_candles,
@@ -115,6 +117,7 @@ def datasets(rest: LighterRest, intervals: Sequence[str], *, funding: bool = Tru
             key_column=sql.Identifier("time"),
             interval=None,
             step=interval_delta(funding_interval),
+            lag=timedelta(0),
             page=cfg["funding_per_page"],
             fetch=lambda symbol, start, end: rest.fundings(symbol, funding_interval, start, end),
             store=store_funding,
@@ -271,15 +274,19 @@ async def heal_since_last(
     now: datetime | None = None,
     *,
     source_network: str = "mainnet",
+    seed_lookback: timedelta | None = None,
 ) -> dict[str, int]:
     now = now or datetime.now(UTC)
     healed: dict[str, int] = {}
     for ds in datasets(rest, intervals).values():
         for symbol in symbols:
             latest = await _edge(conn, ds, source_network, symbol, "max")
-            if latest is None or latest + ds.step > now:
+            if latest is None and seed_lookback is None:
                 continue
-            inserted = await fetch_window(conn, ds, source_network, symbol, latest + ds.step, now, now)
+            if latest is not None and latest + ds.step + ds.lag > now:
+                continue
+            start = now - seed_lookback if latest is None else latest + ds.step
+            inserted = await fetch_window(conn, ds, source_network, symbol, start, now, now)
             healed[f"{ds.name}:{symbol}"] = inserted
     log.info("backfill.heal", **{k: v for k, v in healed.items() if v})
     return healed

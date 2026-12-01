@@ -22,7 +22,7 @@ async def test_drop_leads_to_backoff_resubscribe_and_exactly_one_reconnect_hook(
     hook_done = asyncio.Event()
     both_seen = asyncio.Event()
 
-    async def on_stats(symbol: str, stats: dict, recv) -> None:
+    async def on_stats(symbol: str, stats: dict, server_ts, recv) -> None:
         seen.append(symbol)
         if len(seen) == 2:
             both_seen.set()
@@ -69,7 +69,7 @@ async def test_the_reconnect_hook_does_not_run_on_the_first_connect(own_dsn: str
     calls: list[str] = []
     got = asyncio.Event()
 
-    async def on_stats(symbol: str, stats: dict, recv) -> None:
+    async def on_stats(symbol: str, stats: dict, server_ts, recv) -> None:
         got.set()
 
     async def on_reconnect() -> None:
@@ -91,7 +91,7 @@ async def test_a_failing_reconnect_hook_does_not_stop_the_feed(own_dsn: str) -> 
     seen: list[str] = []
     got = asyncio.Event()
 
-    async def on_stats(symbol: str, stats: dict, recv) -> None:
+    async def on_stats(symbol: str, stats: dict, server_ts, recv) -> None:
         seen.append(symbol)
         got.set()
 
