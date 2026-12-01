@@ -73,10 +73,13 @@ def apply_fill(pos: PaperPosition, side: Side, base: Decimal, px: Decimal) -> Fi
     return FillEffect(moved, realized)
 
 
-def apply_funding(pos: PaperPosition, mark: Decimal, rate_per_hour: Decimal) -> tuple[PaperPosition, Decimal]:
-    payment = pos.base * mark * rate_per_hour
-    moved = replace(pos, margin=pos.margin - payment, funding_paid=pos.funding_paid + payment)
-    return moved, payment
+def funding_payment(base: Decimal, mark: Decimal, rate_per_hour: Decimal) -> Decimal:
+    return base * mark * rate_per_hour
+
+
+def apply_funding(pos: PaperPosition, payment: Decimal) -> PaperPosition:
+    margin = pos.margin - payment if pos.base != 0 else pos.margin
+    return replace(pos, margin=margin, funding_paid=pos.funding_paid + payment)
 
 
 def fee(base: Decimal, px: Decimal, bps: Decimal) -> Decimal:

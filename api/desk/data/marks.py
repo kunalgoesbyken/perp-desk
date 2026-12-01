@@ -65,16 +65,3 @@ async def latest_touch(
         )
     ).fetchone()
     return Touch(row["symbol"], row["best_bid"], row["best_ask"], row["ts"]) if row else None
-
-
-async def funding_rate(
-    conn: AsyncConnection, source: SourceNetwork, symbol: str, at: datetime
-) -> Decimal | None:
-    row = await (
-        await conn.execute(
-            "select rate_per_hour from market.funding where source_network = %s and symbol = %s "
-            "and time <= %s order by time desc limit 1",
-            (source, symbol, at),
-        )
-    ).fetchone()
-    return row["rate_per_hour"] if row else None

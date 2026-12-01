@@ -11,7 +11,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from desk import config
 from desk.config import Network
-from desk.data.marks import Mark, funding_rate, latest_mark, latest_touch, marks_between
+from desk.data.marks import Mark, latest_mark, latest_touch, marks_between
 from desk.exec import paper_engine as engine
 from desk.exec import paper_store as store
 from desk.exec.units import MarketMeta, Side, closing_side
@@ -244,6 +244,7 @@ class PaperVenue:
             await self._on_mark(conn, mark)
             marked = mark.ts
         hour = await self._fund_until(conn, hour, now)
+        await self._settle_funding(conn, now)
         await conn.execute(
             "update paper.orders set status = 'expired', reason = 'order_expiry', updated_at = %s "
             "where status = any(%s) and expires_at <= %s",
@@ -257,14 +258,39 @@ class PaperVenue:
         while hour <= until:
             for position in await store.open_positions(conn):
                 mark = await latest_mark(conn, self._source, position.symbol, hour)
-                rate = await funding_rate(conn, self._source, position.symbol, hour)
-                if mark is None or rate is None:
-                    continue
-                moved, payment = engine.apply_funding(position, mark.px, rate)
-                await store.save_position(conn, moved)
-                await store.add_collateral(conn, -payment)
+                await conn.execute(
+                    "insert into paper.funding (symbol, hour, base, mark, mark_ts) "
+                    "values (%s, %s, %s, %s, %s) on conflict do nothing",
+                    (
+                        position.symbol,
+                        hour,
+                        position.base,
+                        mark.px if mark else None,
+                        mark.ts if mark else None,
+                    ),
+                )
             hour += HOUR
         return hour
+
+    async def _settle_funding(self, conn: AsyncConnection, now: datetime) -> None:
+        due = await (
+            await conn.execute(
+                "select f.symbol, f.hour, f.base, f.mark, r.rate_per_hour from paper.funding f "
+                "join market.funding r on r.source_network = %s and r.symbol = f.symbol and r.time = f.hour "
+                "where f.settled_at is null and f.mark is not null order by f.hour, f.symbol",
+                (self._source,),
+            )
+        ).fetchall()
+        for row in due:
+            payment = engine.funding_payment(row["base"], row["mark"], row["rate_per_hour"])
+            await conn.execute(
+                "update paper.funding set rate_per_hour = %s, payment = %s, settled_at = %s "
+                "where symbol = %s and hour = %s",
+                (row["rate_per_hour"], payment, now, row["symbol"], row["hour"]),
+            )
+            position = await store.position(conn, row["symbol"])
+            await store.save_position(conn, engine.apply_funding(position, payment))
+            await store.add_collateral(conn, -payment)
 
     async def _on_mark(self, conn: AsyncConnection, mark: Mark) -> None:
         if mark.symbol not in self._meta:
