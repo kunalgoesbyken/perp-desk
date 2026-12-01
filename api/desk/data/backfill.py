@@ -240,8 +240,9 @@ async def backfill(
     days: int,
     until: datetime | None = None,
     *,
-    source_network: str = "mainnet",
+    source_network: str | None = None,
 ) -> BackfillResult:
+    source_network = source_network or config.networks().reference_network
     until = until or last_closed_hour(datetime.now(UTC))
     since = until - timedelta(days=days)
     result = BackfillResult(since=since, until=until)
@@ -275,9 +276,10 @@ async def heal_since_last(
     intervals: Sequence[str],
     now: datetime | None = None,
     *,
-    source_network: str = "mainnet",
+    source_network: str | None = None,
     seed_lookback: timedelta | None = None,
 ) -> dict[str, int]:
+    source_network = source_network or config.networks().reference_network
     now = now or datetime.now(UTC)
     healed: dict[str, int] = {}
     for ds in datasets(rest, intervals).values():

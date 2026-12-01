@@ -20,7 +20,7 @@ backfill:
   candles_per_page: 500
   funding_per_page: 750
   funding_interval: 1h
-  oi_archive_url: https://aws-public-blockchain.s3.us-east-2.amazonaws.com/v1.1/lighter/core/mainnet/open_interest_hourly/date={date}/oi.parquet
+  oi_archive_url: https://aws-public-blockchain.s3.us-east-2.amazonaws.com/v1.1/lighter/core/{network}/open_interest_hourly/date={date}/oi.parquet
 
 news:
   poll_every_s: 300

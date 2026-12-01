@@ -66,15 +66,16 @@ async def sync_oi(
     days: int,
     today: date | None = None,
     *,
-    source_network: str = "mainnet",
+    source_network: str | None = None,
 ) -> OiResult:
+    source_network = source_network or config.networks().reference_network
     template = config.desk()["backfill"]["oi_archive_url"]
     today = today or datetime.now(UTC).date()
     result = OiResult()
     for offset in range(days, 0, -1):
         day = today - timedelta(days=offset)
         try:
-            response = await client.get(template.format(date=day.isoformat()))
+            response = await client.get(template.format(network=source_network, date=day.isoformat()))
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             result.missing[day] = str(exc.response.status_code)

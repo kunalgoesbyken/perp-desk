@@ -8,6 +8,8 @@ from psycopg import AsyncConnection
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict
 
+from desk import config
+
 
 class Row(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -145,14 +147,14 @@ class DataView:
         conn: AsyncConnection,
         as_of: datetime,
         run_id: str | None = None,
-        source_network: str = "mainnet",
+        source_network: str | None = None,
     ) -> None:
         if as_of.tzinfo is None:
             raise ValueError("as_of must be timezone-aware")
         self._conn = conn
         self.as_of = as_of
         self._run_id = run_id
-        self._network = source_network
+        self._network = source_network or config.networks().reference_network
 
     async def _read(self, spec: Spec, query: str, args: dict[str, Any]) -> list[Any]:
         args = {"as_of": self.as_of, "network": self._network, **args}
