@@ -57,6 +57,7 @@ class PaperVenue:
         self._cfg = config.paper()
         self._exec = config.execution()
         self._source = config.networks().networks["paper"].price_source
+        self._fees = config.networks().fee_bps
         self._meta = {
             symbol: MarketMeta(symbol=symbol, **m.model_dump(exclude={"maintenance_margin_fraction"}))
             for symbol, m in self._cfg.markets.items()
@@ -392,7 +393,7 @@ class PaperVenue:
         coi: int | None,
     ) -> None:
         effect = engine.apply_fill(position, side, base, px)
-        bps = self._cfg.fee_bps.maker if liquidity == "maker" else self._cfg.fee_bps.taker
+        bps = self._fees.maker if liquidity == "maker" else self._fees.taker
         paid = engine.fee(base, px, bps)
         await store.save_position(conn, effect.position)
         await store.add_collateral(conn, effect.realized - paid)

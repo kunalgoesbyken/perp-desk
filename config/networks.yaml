@@ -11,6 +11,8 @@ venues:
     ws_url: wss://api.testnet.lighter.xyz/stream
     chain_id: 300
 
+fee_bps: {maker: 0, taker: 0}
+
 rest:
   requests_per_min: 45
   cooldown_s: 60

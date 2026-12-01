@@ -61,7 +61,6 @@ anchors:
 scoring:
   every_s: 900
   horizon_h: 4
-  fee_bps: {maker: 0, taker: 0}
   no_trade_threshold_bps: 10
 
 execution:
@@ -82,7 +81,6 @@ execution:
 paper:
   starting_collateral_usd: 1000
   slippage_bps: 2
-  fee_bps: {maker: 0, taker: 0}
   markets:
     BTC: {market_index: 1, size_decimals: 5, price_decimals: 1, min_base_amount: 0.00007, min_quote_amount: 10, maintenance_margin_fraction: 0.012}
     ETH: {market_index: 0, size_decimals: 4, price_decimals: 2, min_base_amount: 0.002, min_quote_amount: 10, maintenance_margin_fraction: 0.012}

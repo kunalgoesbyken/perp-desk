@@ -61,10 +61,16 @@ class RestConfig(Strict):
     cooldown_s: float
 
 
+class FeeBps(Strict):
+    maker: Decimal
+    taker: Decimal
+
+
 class NetworksFile(Strict):
     symbols: tuple[str, ...]
     reference_network: SourceNetwork
     venues: dict[SourceNetwork, VenueEndpoints]
+    fee_bps: FeeBps
     rest: RestConfig
     networks: dict[Network, NetworkConfig]
 
@@ -149,11 +155,6 @@ class ChopConfig(Strict):
     max_lag_h: int
 
 
-class FeeBps(Strict):
-    maker: Decimal
-    taker: Decimal
-
-
 class ScoringConfig(Strict):
     every_s: int
     horizon_h: int
@@ -204,7 +205,6 @@ class PaperMarket(Strict):
 class PaperConfig(Strict):
     starting_collateral_usd: Decimal = Field(gt=0)
     slippage_bps: Decimal = Field(ge=0)
-    fee_bps: FeeBps
     markets: dict[str, PaperMarket]
 
 
@@ -271,7 +271,9 @@ def chop(config_dir: Path = CONFIG_DIR) -> ChopConfig:
 
 @cache
 def scoring(config_dir: Path = CONFIG_DIR) -> ScoringConfig:
-    return ScoringConfig.model_validate(desk(config_dir)["scoring"])
+    return ScoringConfig.model_validate(
+        {**desk(config_dir)["scoring"], "fee_bps": networks(config_dir).fee_bps}
+    )
 
 
 @cache

@@ -13,7 +13,7 @@ Prices come from recorded **mainnet** data in Postgres: `market.market_ctx` (mar
 | Stop-loss / take-profit | Rest as `pending`. Trigger on the mark (stop sell: mark <= trigger, stop buy: mark >= trigger, TP the other way), then execute as a taker fill limited by the order's worst price; if the fill would be worse, the order is cancelled (`outside_limit_price`). |
 | Reduce-only | Clipped to the position at execution. With no position, or on the wrong side, the order is cancelled (`reduce_only_no_position`) and the nonce is still spent, like Lighter's apply-time failure (21738). |
 | Funding | Each hour boundary crossed while a position is open: `payment = base x mark x rate_per_hour`, using the latest recorded funding rate and mark at or before that hour. Longs pay a positive rate. Payment comes out of the position's isolated margin and the account collateral. |
-| Fees | `paper.fee_bps` in `config/desk.yaml` (maker for resting limits, taker otherwise). Lighter Standard accounts pay 0/0. |
+| Fees | `fee_bps` in `config/networks.yaml`, the one venue fee schedule that outcome scoring also reads (maker for resting limits, taker otherwise, including liquidation fills). Lighter Standard accounts pay 0/0. |
 | Nonces | One lane per API key index (4 service, 5 CLI). Wrong nonce or an expired signed tx is rejected before apply and does not spend the nonce. A duplicate client order index is a failed tx that does spend it. |
 | Expiry | Resting orders expire after `execution.order_expiry_days` (Lighter's -1 = 28 days). Signed transactions expire after `execution.signed_tx_ttl_s`. |
 
