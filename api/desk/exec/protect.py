@@ -14,7 +14,8 @@ from desk.exec.journal import NonceInFlight
 from desk.exec.submit import Executor, Submitted
 from desk.exec.units import OrderType, Side, UnitsError, closing_side, opening_side
 from desk.exec.venue import VenueOrder, VenueRejected, VenueTimeout
-from desk.risk.gate import TRIGGER_TYPES, GateRejected, OrderRequest
+from desk.risk.gate import GateRejected
+from desk.risk.models import TRIGGER_TYPES, OrderRequest
 
 log = structlog.get_logger()
 ROLES = {"stop_loss": "stop", "take_profit": "tp"}

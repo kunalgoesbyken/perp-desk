@@ -10,7 +10,8 @@ from desk.exec.orders import transition
 from desk.exec.submit import Executor, OrderRef, Submitted
 from desk.exec.units import Side, closing_side
 from desk.exec.venue import Issued
-from desk.risk.gate import ApprovalInvalid, ApprovalRequired, ApprovedOrder, GateRejected, OrderRequest
+from desk.risk.gate import ApprovalInvalid, ApprovalRequired, ApprovedOrder, GateRejected
+from desk.risk.models import OrderRequest
 
 ONE = Decimal(1)
 BPS = Decimal(10_000)

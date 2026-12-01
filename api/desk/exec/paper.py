@@ -27,7 +27,8 @@ from desk.exec.venue import (
     VenueRejected,
     require_issued,
 )
-from desk.risk.gate import TRIGGER_TYPES, ApprovedOrder
+from desk.risk.gate import ApprovedOrder
+from desk.risk.models import TRIGGER_TYPES
 
 TX_CREATE_ORDER = 14
 HOUR = timedelta(hours=1)
