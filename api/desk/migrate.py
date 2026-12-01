@@ -2,9 +2,10 @@ from pathlib import Path
 
 import structlog
 
-from desk.db import connect
+from desk.db import advisory_unlock, connect
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[1] / "migrations"
+LOCK_NAME = "desk.migrate"
 log = structlog.get_logger()
 
 
@@ -17,7 +18,7 @@ async def migrate(dsn: str, migrations_dir: Path = MIGRATIONS_DIR) -> list[str]:
     applied_now: list[str] = []
     async with connect(dsn) as conn:
         await conn.set_autocommit(True)
-        await conn.execute("select pg_advisory_lock(hashtext('desk.migrate'))")
+        await conn.execute("select pg_advisory_lock(hashtext(%s))", (LOCK_NAME,))
         try:
             await conn.execute(
                 "create table if not exists public.schema_migrations "
@@ -36,5 +37,5 @@ async def migrate(dsn: str, migrations_dir: Path = MIGRATIONS_DIR) -> list[str]:
                 applied_now.append(name)
                 log.info("migration.applied", name=name)
         finally:
-            await conn.execute("select pg_advisory_unlock(hashtext('desk.migrate'))")
+            await advisory_unlock(conn, LOCK_NAME)
     return applied_now
