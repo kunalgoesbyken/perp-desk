@@ -99,10 +99,10 @@ def chop_score(funding: Series, oi_base: Series, as_of: datetime, cfg: ChopConfi
     target = oi_ts - timedelta(hours=cfg.oi_lookback_h)
     earlier = [ts for ts in oi if target - max_lag <= ts <= target]
     if not earlier:
-        return _insufficient("no oi point 24h before the latest one", funding_cov, oi_cov)
+        return _insufficient(f"no oi point {cfg.oi_lookback_h}h before the latest one", funding_cov, oi_cov)
     oi_then = oi[max(earlier)]
     if oi_then <= 0:
-        return _insufficient("oi 24h ago is not positive", funding_cov, oi_cov)
+        return _insufficient(f"oi {cfg.oi_lookback_h}h ago is not positive", funding_cov, oi_cov)
 
     current = rates[funding_ts]
     values = list(rates.values())
