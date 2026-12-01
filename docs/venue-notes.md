@@ -32,7 +32,13 @@ long  (b > 0):  p_liq = (e - M / |b|) / (1 - mmf)
 short (b < 0):  p_liq = (e + M / |b|) / (1 + mmf)
 ```
 
-A long at 1x has `M = |b| x e`, so `p_liq = 0` and it is never liquidated. When the replayed mark crosses `p_liq` the paper venue closes the whole position at `p_liq` (fill `liquidity = 'liquidation'`), and cancels that market's resting reduce-only orders. The same estimate is returned as `liq_px` on every position.
+A long at 1x has `M = |b| x e`, so `p_liq = 0` and it is never liquidated. When the replayed mark crosses `p_liq` the paper venue closes the whole position at `p_liq` (fill `liquidity = 'liquidation'`, no client order index, taker fee), and cancels that market's resting reduce-only orders with reason `liquidated`. The same estimate is returned as `liq_px` on every position.
+
+Each mark settles resting orders before the liquidation check. A resting stop sits between the mark and `p_liq` (the price band keeps it within about 1% of the mark), so a protected position reaches liquidation only through a mark that gaps past the stop's worst price: the stop triggers, its fill would be worse than its limit, and it is cancelled (`outside_limit_price`); then the same mark liquidates. At `p_liq` the realized loss is `b x (p_liq - e) = -(M - mmf x |b| x p_liq)`, so the maintenance margin `mmf x |b| x p_liq` stays in the collateral and the account loses the rest of the isolated margin plus the fees. No extra liquidation penalty is modelled; Lighter's own penalty is still to be checked in phase 4b. On the desk side, reconcile moves the stop and take-profit to `cancelled` (source `reconcile`), ingests the liquidation fill with no order id, and the group is closed because every child is terminal.
+
+## Latency
+
+Each order stores `md_ts` (receive time of the mark the gate used), `ack_ts` (when the venue answered the send) and `latency_ms = ack_ts - md_ts`, the figure the brief asks for. The journal stores `tx_journal.sent_at`, the instant just before the send that was acknowledged (the resend, when one was needed). `desk latency` reports p50 and p95 of three numbers over the same orders: `md_to_ack_ms`, `md_age_ms = sent_at - md_ts` and `send_to_ack_ms = ack_ts - sent_at`. On paper the first is almost all mark age, because the recorded mark is written every `recorder.market_ctx_every_s` (10 s) and the gate accepts it up to `stale_mark_s` old; `send_to_ack_ms` is the venue round trip on its own. Orders acknowledged only through `tx_status` or a client order index lookup after a timeout have no measured send-to-ack and are left out. Rows written before this split stored the ack time in `sent_at`, so they read as a 0 ms send-to-ack.
 
 ## Testnet experiments
 
