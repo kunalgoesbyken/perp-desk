@@ -9,6 +9,9 @@ providers:
   gemini:
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
     api_key_env: GEMINI_API_KEY
+  openai:
+    base_url: https://api.openai.com/v1
+    api_key_env: OPENAI_API_KEY
   deepseek:
     base_url: https://api.deepseek.com
     api_key_env: DEEPSEEK_API_KEY
@@ -35,6 +38,13 @@ models:
     rpm: 30
     max_output_tokens: 1500
     prices: {input_per_m: 0, output_per_m: 0}
+  gpt-5.4-nano:
+    provider: openai
+    output_mode: json_schema
+    tool_calling: native
+    rpm: 60
+    max_output_tokens: 4000
+    prices: {input_per_m: 0.20, output_per_m: 1.25}
   deepseek-flash:
     provider: deepseek
     output_mode: json_object
@@ -52,7 +62,7 @@ profiles:
     roles: {}
     budget: {max_tokens_per_run: 120000, max_usd_per_run: 0}
   paid:
-    default: deepseek-flash
+    default: gpt-5.4-nano
     fallbacks: []
     roles: {}
     budget: {max_tokens_per_run: 120000, max_usd_per_run: 0.05}

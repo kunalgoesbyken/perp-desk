@@ -10,6 +10,7 @@ from desk.agents.schemas import ResearchVerdict
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 DEEPSEEK_URL = "https://api.deepseek.com/chat/completions"
+OPENAI_URL = "https://api.openai.com/v1/chat/completions"
 
 GOOD_VERDICT = {
     "stance": "long",

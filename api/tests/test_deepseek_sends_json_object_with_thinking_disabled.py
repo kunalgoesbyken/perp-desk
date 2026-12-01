@@ -1,12 +1,22 @@
 import respx
-from llm_support import DEEPSEEK_URL, GOOD_VERDICT, MESSAGES, SAFE_DEFAULT, make_ctx, reply, sent
+from llm_support import (
+    DEEPSEEK_URL,
+    GOOD_VERDICT,
+    MESSAGES,
+    SAFE_DEFAULT,
+    chain_of,
+    make_ctx,
+    models_file,
+    reply,
+    sent,
+)
 
 from desk.agents.llm import structured
 from desk.agents.schemas import ResearchVerdict
 
 
-async def test_paid_profile_sends_json_object_with_thinking_disabled(llm_env: None) -> None:
-    ctx, recorded = make_ctx("paid")
+async def test_deepseek_sends_json_object_with_thinking_disabled(llm_env: None) -> None:
+    ctx, recorded = make_ctx("paid", models=models_file(chain_of("paid", "deepseek-flash")))
     with respx.mock() as router:
         route = router.post(DEEPSEEK_URL).mock(return_value=reply(GOOD_VERDICT, 800, 120))
         result = await structured("research_mgr", ResearchVerdict, MESSAGES, ctx=ctx, default=SAFE_DEFAULT)

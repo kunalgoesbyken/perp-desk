@@ -27,6 +27,7 @@ class Settings(BaseSettings):
     session_secret: SecretStr | None = None
     discord_webhook_url: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
+    openai_api_key: SecretStr | None = None
     deepseek_api_key: SecretStr | None = None
     host: str = "127.0.0.1"
     port: int = 8000
@@ -47,6 +48,7 @@ class Settings(BaseSettings):
                 self.session_secret,
                 self.discord_webhook_url,
                 self.gemini_api_key,
+                self.openai_api_key,
                 self.deepseek_api_key,
             )
             if s is not None

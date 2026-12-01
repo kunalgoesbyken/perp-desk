@@ -59,6 +59,7 @@ def llm_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     from desk.agents import llm
 
     monkeypatch.setenv("GEMINI_API_KEY", "gemini-test-key-123456")
+    monkeypatch.setenv("OPENAI_API_KEY", "openai-test-key-123456")
     monkeypatch.setenv("DEEPSEEK_API_KEY", "deepseek-test-key-123456")
     settings.get.cache_clear()
     llm._limiters.clear()
