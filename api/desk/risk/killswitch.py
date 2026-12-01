@@ -7,7 +7,7 @@ from psycopg import AsyncConnection
 from desk import config
 from desk.alerts import alert
 from desk.config import Network
-from desk.exec import protect
+from desk.exec import monitor, protect
 from desk.exec.submit import Executor
 
 log = structlog.get_logger()
@@ -83,6 +83,7 @@ async def kill(ex: Executor, *, flatten: bool, actor: str) -> KillReport:
             await cancel_until_empty(ex)
         else:
             report.protection = await protect.watchdog(ex, actor)
+    await monitor.sync(ex.conn, ex.venue, "kill")
     summary = (
         f"kill complete: {report.cancel_rounds} cancel round(s), "
         f"flattened={report.flattened}, residual={ {s: str(b) for s, b in report.residual.items()} }, "
