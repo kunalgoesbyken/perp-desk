@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from decimal import Decimal
 from typing import Literal
@@ -9,54 +9,38 @@ from psycopg import AsyncConnection
 from desk import config
 from desk.config import Network
 from desk.data.marks import Mark, latest_mark
+from desk.exec.equity import day_baseline
 from desk.exec.venue import Issued, Venue
 from desk.risk.gate import (
-    Approval,
-    GateContext,
+    ApprovalRequired,
+    ApprovedOrder,
     GateRejected,
-    OpenOrder,
-    OrderRequest,
-    Position,
+    GateResult,
     ProtectiveOrder,
+    _approval_is_valid,
     approve,
     check,
     record,
 )
+from desk.risk.models import Approval, CheckResult, GateContext, OpenOrder, OrderRequest, Position
 from desk.signals.chop import SIGNAL_NAME
 
 ApprovalSource = Literal["ui", "chat_card", "cli"]
 EXECUTOR = "executor"
+BASELINE_CHECK = "daily_loss_baseline"
 
 
 @dataclass(frozen=True)
 class Snapshot:
     ctx: GateContext
     md_ts: datetime | None
+    has_baseline: bool
 
 
 def _age(mark: Mark | None, now: datetime) -> Decimal | None:
     if mark is None:
         return None
     return Decimal(str(max((now - mark.recv_ts).total_seconds(), 0)))
-
-
-async def daily_pnl(conn: AsyncConnection, network: Network, equity: Decimal, now: datetime) -> Decimal:
-    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    row = await (
-        await conn.execute(
-            "select equity from desk.equity_snapshots where network = %s and ts >= %s order by ts limit 1",
-            (network, day),
-        )
-    ).fetchone()
-    if row:
-        return equity - row["equity"]
-    async with conn.transaction():
-        await conn.execute(
-            "insert into desk.equity_snapshots (network, ts, equity) values (%s, %s, %s) "
-            "on conflict do nothing",
-            (network, now, equity),
-        )
-    return Decimal(0)
 
 
 async def _chop_score(conn: AsyncConnection, symbol: str) -> int | None:
@@ -83,6 +67,7 @@ async def snapshot(conn: AsyncConnection, venue: Venue, symbol: str, now: dateti
     positions = await venue.positions()
     active = await venue.active_orders()
     account = await venue.account()
+    baseline = await day_baseline(conn, venue.network, now)
     marks = {s: await venue.mark(s) for s in networks.symbols}
     refs = {s: await latest_mark(conn, networks.reference_network, s) for s in networks.symbols}
     ctx = GateContext(
@@ -104,12 +89,33 @@ async def snapshot(conn: AsyncConnection, venue: Venue, symbol: str, now: dateti
         ref_mark_age_s=_age(refs.get(symbol), now),
         approval_max_age_s=config.gate().approval_max_age_s,
         equity=account.equity,
-        daily_pnl=await daily_pnl(conn, venue.network, account.equity, now),
+        daily_pnl=account.equity - baseline if baseline is not None else Decimal(0),
         chop_score=await _chop_score(conn, symbol),
         markets=await venue.meta(),
     )
     mark = marks.get(symbol)
-    return Snapshot(ctx=ctx, md_ts=mark.recv_ts if mark else None)
+    return Snapshot(ctx=ctx, md_ts=mark.recv_ts if mark else None, has_baseline=baseline is not None)
+
+
+def _verdict(request: OrderRequest, snap: Snapshot) -> GateResult:
+    result = check(request, snap.ctx)
+    if snap.has_baseline or request.order_class != "opening":
+        return result
+    missing = CheckResult(
+        BASELINE_CHECK,
+        False,
+        "none",
+        "a day-start equity snapshot",
+        "no equity baseline for today (UTC), so the daily loss cannot be measured",
+    )
+    return replace(result, checks=(*result.checks, missing))
+
+
+def _require_approval(issued: Issued, ctx: GateContext, now: datetime) -> None:
+    approval = issued.approval if isinstance(issued, ApprovedOrder) else None
+    if approval is None:
+        raise ApprovalRequired(f"{ctx.network} orders need a recorded approval")
+    _approval_is_valid(approval, issued.audit_id, ctx, now)
 
 
 async def issue(
@@ -123,7 +129,7 @@ async def issue(
     source: ApprovalSource = "cli",
 ) -> Issued:
     snap = await snapshot(conn, venue, request.symbol, now)
-    result = check(request, snap.ctx)
+    result = _verdict(request, snap)
     audit_id = await record(conn, result, subject_type="order", subject_id=str(subject), actor=actor)
     if not result.passed:
         raise GateRejected(result.failed)
@@ -143,8 +149,10 @@ async def recheck(
     if not issued.is_fresh(now):
         raise GateRejected(("approved_order_ttl",))
     snap = await snapshot(conn, venue, issued.order.symbol, now)
-    result = check(issued.order, snap.ctx)
+    result = _verdict(issued.order, snap)
     await record(conn, result, subject_type="order", subject_id=str(subject), actor=EXECUTOR)
     if not result.passed:
         raise GateRejected(result.failed)
+    if result.requires_approval:
+        _require_approval(issued, snap.ctx, now)
     return snap.md_ts

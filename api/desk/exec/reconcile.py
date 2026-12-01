@@ -3,6 +3,7 @@ from datetime import datetime
 
 from desk.alerts import alert
 from desk.exec import journal, monitor, protect
+from desk.exec.equity import record_equity
 from desk.exec.orders import transition
 from desk.exec.submit import Executor
 
@@ -106,6 +107,7 @@ async def _positions(ex: Executor, now: datetime) -> list[dict]:
 
 async def reconcile(ex: Executor, trigger: str, actor: str) -> ReconcileReport:
     now = ex.now()
+    await record_equity(ex.conn, ex.network, (await ex.venue.account()).equity, now)
     synced = await monitor.sync(ex.conn, ex.venue, "reconcile")
     applied, diffs = list(synced.applied), list(synced.diffs)
     next_nonce = await ex.venue.next_nonce()
