@@ -16,6 +16,7 @@ THROTTLED = frozenset({405, 429})
 PERCENT = Decimal(100)
 UNIT_SECONDS = {"m": 60, "h": 3600}
 SHORT, LONG = "short", "long"
+END_PAD_MS = 1000
 
 
 class LighterError(Exception):
@@ -201,7 +202,7 @@ class LighterRest:
             "market_id": await self.market_id(symbol),
             "resolution": interval,
             "start_timestamp": _ms(start),
-            "end_timestamp": _ms(end),
+            "end_timestamp": _ms(end) + END_PAD_MS,
             "count_back": 0,
         }
         body = await self._get("/api/v1/candles", params, priority=priority)
@@ -228,8 +229,8 @@ class LighterRest:
         params = {
             "market_id": await self.market_id(symbol),
             "resolution": interval,
-            "start_timestamp": int(start.timestamp()),
-            "end_timestamp": int(end.timestamp()),
+            "start_timestamp": int(start.timestamp()) - int(interval_delta(interval).total_seconds()),
+            "end_timestamp": int(end.timestamp()) + END_PAD_MS // 1000,
             "count_back": 0,
         }
         body = await self._get("/api/v1/fundings", params, priority=priority)

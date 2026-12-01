@@ -58,10 +58,15 @@ class FakeLighter:
                 and self.candle_calls() > self.kill_after_candle_calls
             ):
                 raise Killed("killed mid backfill")
-            return httpx.Response(200, json=self._candles(params))
+            return self._windowed(params, 1000, self._candles)
         if path == "/api/v1/fundings":
-            return httpx.Response(200, json=self._fundings(params))
+            return self._windowed(params, 1, self._fundings)
         raise AssertionError(f"unexpected request {path}")
+
+    def _windowed(self, params: dict, min_span: int, build) -> httpx.Response:
+        if int(params["end_timestamp"]) - int(params["start_timestamp"]) < min_span:
+            return httpx.Response(400, json={"code": 22400, "message": "end_timestamp must be greater"})
+        return httpx.Response(200, json=build(params))
 
     def _candles(self, params: dict) -> dict:
         step = int(interval_delta(params["resolution"]).total_seconds() * 1000)
@@ -69,7 +74,7 @@ class FakeLighter:
         start, end = int(params["start_timestamp"]), int(params["end_timestamp"])
         now_ms = int(self.now.timestamp() * 1000)
         first = -(-start // step) * step
-        slots = [t for t in range(first, min(end, now_ms) + 1, step)]
+        slots = [t for t in range(first, min(end - 1, now_ms) + 1, step)]
         rows = []
         for t in slots:
             key = (params["resolution"], t)
@@ -96,9 +101,9 @@ class FakeLighter:
     def _fundings(self, params: dict) -> dict:
         start, end = int(params["start_timestamp"]), int(params["end_timestamp"])
         now_s = int(self.now.timestamp())
-        first = -(-start // 3600) * 3600
+        first = (start // 3600 + 1) * 3600
         rows = []
-        for t in range(first, min(end, now_s) + 1, 3600):
+        for t in range(first, min(end - 1, now_s) + 1, 3600):
             hour = t // 3600
             rows.append(
                 {

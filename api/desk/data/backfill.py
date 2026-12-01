@@ -15,7 +15,6 @@ log = structlog.get_logger()
 
 LOCK_NAME = "desk.backfill"
 FUNDING = "funding"
-ONE_MS = timedelta(milliseconds=1)
 
 Row = CandleRow | FundingRow
 Fetch = Callable[[str, datetime, datetime], Awaitable[Sequence[Row]]]
@@ -185,7 +184,7 @@ async def fetch_window(
                 await _save_cursor(conn, ds, source_network, symbol, oldest, reached_start)
         if reached_start:
             break
-        end = min(r.key_time for r in rows) - ONE_MS
+        end = min(r.key_time for r in rows) - ds.step
     return inserted
 
 
@@ -197,11 +196,11 @@ async def _backfill_series(
         return await fetch_window(conn, ds, source_network, symbol, since, until, until, track_progress=True)
     inserted = 0
     latest = await _edge(conn, ds, source_network, symbol, "max")
-    if latest is not None and latest + ds.step <= until:
+    if latest is not None and latest + ds.step + ds.lag <= until:
         inserted += await fetch_window(conn, ds, source_network, symbol, latest + ds.step, until, until)
     if cursor > since:
         inserted += await fetch_window(
-            conn, ds, source_network, symbol, since, cursor - ONE_MS, until, track_progress=True
+            conn, ds, source_network, symbol, since, cursor - ds.step, until, track_progress=True
         )
     return inserted
 

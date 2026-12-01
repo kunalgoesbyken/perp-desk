@@ -47,14 +47,16 @@ async def test_candles_get_a_close_time_and_exact_decimals() -> None:
     assert params["market_id"] == "1"
     assert params["resolution"] == "15m"
     assert params["count_back"] == "0"
-    assert params["end_timestamp"] == str(round((start + timedelta(hours=4)).timestamp() * 1000))
+    assert params["start_timestamp"] == str(round(start.timestamp() * 1000))
+    assert params["end_timestamp"] == str(round((start + timedelta(hours=4)).timestamp() * 1000) + 1000)
 
 
 async def test_funding_request_uses_seconds_not_milliseconds() -> None:
     fake = fake_with("/api/v1/fundings", "lighter/fundings_1h.json")
     await fake.rest().fundings("BTC", "1h", utc(2026, 12, 1, 6), NOW)
     _, params = fake.calls[-1]
-    assert params["start_timestamp"] == str(int(utc(2026, 12, 1, 6).timestamp()))
+    assert params["start_timestamp"] == str(int(utc(2026, 12, 1, 5).timestamp()))
+    assert params["end_timestamp"] == str(int(NOW.timestamp()) + 1)
 
 
 async def test_book_top_aggregates_orders_into_sorted_levels() -> None:
