@@ -1,7 +1,7 @@
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from uuid import UUID
 
 import structlog
@@ -16,12 +16,9 @@ from desk.exec.orders import transition
 from desk.exec.units import UnitsError
 from desk.exec.venue import INVALID_NONCE, Issued, SignedTx, Venue, VenueRejected, VenueTimeout
 from desk.risk.gate import ApprovalInvalid, ApprovalRequired, ApprovedOrder, GateRejected, ProtectiveOrder
+from desk.util import to_ms, utcnow
 
 log = structlog.get_logger()
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
 
 
 @dataclass(frozen=True)
@@ -44,7 +41,7 @@ class Submitted:
 def _latency_ms(ack_ts: datetime | None, md_ts: datetime | None) -> int | None:
     if ack_ts is None or md_ts is None:
         return None
-    return round((ack_ts - md_ts).total_seconds() * 1000)
+    return to_ms((ack_ts - md_ts).total_seconds())
 
 
 def _unacked(tx: SignedTx, order: OrderRef, state: str, resends: int) -> Submitted:

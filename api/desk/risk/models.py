@@ -19,10 +19,6 @@ Signed = Annotated[Decimal, Field(allow_inf_nan=False)]
 NonNegative = Annotated[Decimal, Field(ge=0, allow_inf_nan=False)]
 
 
-def dec(value: float | Decimal) -> Decimal:
-    return Decimal(str(value))
-
-
 def fmt(value: Decimal) -> str:
     return format(value, "f")
 

@@ -2,13 +2,13 @@ import io
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
 
 import httpx
 import structlog
 from psycopg import AsyncConnection
 
 from desk import config
+from desk.util import dec
 
 log = structlog.get_logger()
 
@@ -19,10 +19,6 @@ COLUMNS = ("hour", "symbol", "open_interest", "mark_price", "open_interest_usd")
 class OiResult:
     loaded: dict[date, int] = field(default_factory=dict)
     missing: dict[date, str] = field(default_factory=dict)
-
-
-def _decimal(value: float) -> Decimal:
-    return Decimal(str(value))
 
 
 def _read_rows(content: bytes, symbols: Sequence[str]) -> list[dict]:
@@ -49,9 +45,9 @@ async def _upsert(conn: AsyncConnection, source_network: str, rows: list[dict]) 
                     source_network,
                     r["symbol"],
                     r["hour"],
-                    _decimal(r["open_interest"]),
-                    _decimal(r["open_interest_usd"]),
-                    _decimal(r["mark_price"]),
+                    dec(r["open_interest"]),
+                    dec(r["open_interest_usd"]),
+                    dec(r["mark_price"]),
                 )
                 for r in rows
             ],

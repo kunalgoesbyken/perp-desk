@@ -1,11 +1,12 @@
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from psycopg import AsyncConnection
 from pydantic import BaseModel
 
 from desk import config
+from desk.util import utcnow
 
 BYTES_PER_MB = 1024 * 1024
 
@@ -73,10 +74,6 @@ async def health(conn: AsyncConnection, now: datetime) -> Health:
         db_size_mb=size,
         db_size_alert=size > cfg["retention"]["db_size_alert_mb"],
     )
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
 
 
 class FeedStatus:

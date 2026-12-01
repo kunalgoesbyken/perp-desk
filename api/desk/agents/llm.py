@@ -18,6 +18,7 @@ from desk.agents.budget import RunBudget, estimate_tokens
 from desk.agents.schemas import strict_json_schema
 from desk.config import ModelEntry, ModelsFile, Prices, Provider
 from desk.data.ratelimit import RateLimiter
+from desk.util import to_ms
 
 RETRYABLE = (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError)
 
@@ -271,10 +272,10 @@ async def _request(
         response = await client.chat.completions.create(**body)
     except openai.APIError as error:
         await ctx.budget.settle(reservation, 0, 0)
-        completion.latency_ms = round((time.monotonic() - started) * 1000)
+        completion.latency_ms = to_ms(time.monotonic() - started)
         await call.record(completion, ok=False, error=f"{type(error).__name__}: {error}")
         raise
-    completion.latency_ms = round((time.monotonic() - started) * 1000)
+    completion.latency_ms = to_ms(time.monotonic() - started)
     completion.text = (response.choices[0].message.content if response.choices else None) or ""
     usage = response.usage
     completion.tokens_in = usage.prompt_tokens if usage else est_in

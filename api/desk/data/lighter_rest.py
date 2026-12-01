@@ -9,6 +9,7 @@ import structlog
 
 from desk import config
 from desk.data.ratelimit import RateLimiter
+from desk.util import to_ms
 
 log = structlog.get_logger()
 
@@ -36,10 +37,6 @@ def normalise_funding(rate: str | Decimal, direction: str) -> Decimal:
         raise LighterError(f"unknown funding direction {direction!r}")
     fraction = percent_to_fraction(Decimal(rate))
     return -fraction if direction == SHORT else fraction
-
-
-def _ms(value: datetime) -> int:
-    return round(value.timestamp() * 1000)
 
 
 def from_ms(value: int) -> datetime:
@@ -158,7 +155,7 @@ class LighterRest:
                 "lighter.rest",
                 endpoint=path,
                 status=resp.status_code,
-                ms=round((time.perf_counter() - started) * 1000),
+                ms=to_ms(time.perf_counter() - started),
             )
             if resp.status_code in THROTTLED:
                 self._limiter.cooldown()
@@ -199,8 +196,8 @@ class LighterRest:
         params = {
             "market_id": await self.market_id(symbol),
             "resolution": interval,
-            "start_timestamp": _ms(start),
-            "end_timestamp": _ms(end) + END_PAD_MS,
+            "start_timestamp": to_ms(start.timestamp()),
+            "end_timestamp": to_ms(end.timestamp()) + END_PAD_MS,
             "count_back": 0,
         }
         body = await self._get("/api/v1/candles", params)

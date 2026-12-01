@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from desk.agents.intent import Side, TradeAnchors
 from desk.config import AnchorsConfig
+from desk.util import dec
 
 BPS = Decimal(10_000)
 
@@ -133,10 +134,6 @@ class ResolvedLevels:
         }
 
 
-def _dec(value: float) -> Decimal:
-    return Decimal(str(value))
-
-
 def _atr_ok(atr: Decimal) -> bool:
     return isinstance(atr, Decimal) and atr.is_finite() and atr > 0
 
@@ -161,7 +158,7 @@ def _derivation(
 def _entry(
     anchors: TradeAnchors, row: AnchorRow, violations: list[Violation]
 ) -> tuple[Decimal | None, Derivation]:
-    offset = _dec(anchors.entry_offset_bps)
+    offset = dec(anchors.entry_offset_bps)
     limit = _priced(violations, "limit_price", row.price * (1 + offset / BPS))
     formula = f"{row.formula} * (1 + entry_offset_bps / 10000)"
     inputs = {**row.inputs, "entry_offset_bps": str(offset)}
@@ -171,7 +168,7 @@ def _entry(
 def _stop(
     anchors: TradeAnchors, row: AnchorRow, adverse: int, atr: Decimal, violations: list[Violation]
 ) -> tuple[Decimal | None, Derivation]:
-    value = _dec(anchors.stop_value)
+    value = dec(anchors.stop_value)
     inputs = {**row.inputs, "stop_mode": anchors.stop_mode, "stop_value": str(value)}
     stop: Decimal | None = None
     if anchors.stop_mode == "atr_mult":
@@ -213,7 +210,7 @@ def _take_profit(
     stop: Decimal | None,
     violations: list[Violation],
 ) -> tuple[Decimal | None, Derivation]:
-    value = _dec(anchors.tp_value)
+    value = dec(anchors.tp_value)
     inputs = {**row.inputs, "tp_mode": anchors.tp_mode, "tp_value": str(value)}
     tp: Decimal | None = None
     if anchors.tp_mode == "offset_bps":

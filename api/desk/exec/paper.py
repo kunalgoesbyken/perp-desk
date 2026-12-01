@@ -3,7 +3,7 @@ import json
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from psycopg import AsyncConnection
@@ -31,13 +31,10 @@ from desk.exec.venue import (
 )
 from desk.risk.gate import ApprovedOrder
 from desk.risk.models import TRIGGER_TYPES
+from desk.util import utcnow
 
 TX_CREATE_ORDER = 14
 HOUR = timedelta(hours=1)
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
 
 
 def _floor_hour(value: datetime) -> datetime:

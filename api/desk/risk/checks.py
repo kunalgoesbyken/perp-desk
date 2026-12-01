@@ -10,10 +10,10 @@ from desk.risk.models import (
     OrderClass,
     OrderRequest,
     Outcome,
-    dec,
     fmt,
     reduce_only_violation,
 )
+from desk.util import dec
 
 
 def _resting(ctx: GateContext, symbol: str, side: Side) -> Decimal:
