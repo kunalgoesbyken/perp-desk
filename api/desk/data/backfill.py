@@ -91,7 +91,7 @@ async def store_funding(conn: AsyncConnection, source_network: str, rows: Sequen
         return cur.rowcount
 
 
-def datasets(rest: LighterRest, intervals: Sequence[str], *, funding: bool = True) -> dict[str, Dataset]:
+def datasets(rest: LighterRest, intervals: Sequence[str]) -> dict[str, Dataset]:
     cfg = config.desk()["backfill"]
 
     def candles(interval: str) -> Dataset:
@@ -107,20 +107,19 @@ def datasets(rest: LighterRest, intervals: Sequence[str], *, funding: bool = Tru
             store=store_candles,
         )
 
+    funding_interval = cfg["funding_interval"]
     result = {ds.name: ds for ds in map(candles, intervals)}
-    if funding:
-        funding_interval = cfg["funding_interval"]
-        result[FUNDING] = Dataset(
-            name=FUNDING,
-            table=sql.Identifier("market", "funding"),
-            key_column=sql.Identifier("time"),
-            interval=None,
-            step=interval_delta(funding_interval),
-            lag=timedelta(0),
-            page=cfg["funding_per_page"],
-            fetch=lambda symbol, start, end: rest.fundings(symbol, funding_interval, start, end),
-            store=store_funding,
-        )
+    result[FUNDING] = Dataset(
+        name=FUNDING,
+        table=sql.Identifier("market", "funding"),
+        key_column=sql.Identifier("time"),
+        interval=None,
+        step=interval_delta(funding_interval),
+        lag=timedelta(0),
+        page=cfg["funding_per_page"],
+        fetch=lambda symbol, start, end: rest.fundings(symbol, funding_interval, start, end),
+        store=store_funding,
+    )
     return result
 
 
@@ -136,6 +135,10 @@ async def _edge(
         args.append(ds.interval)
     row = await (await conn.execute(query, args)).fetchone()
     return row["t"]
+
+
+def _due(ds: Dataset, latest: datetime, now: datetime) -> bool:
+    return latest + ds.step + ds.lag <= now
 
 
 async def _cursor(conn: AsyncConnection, ds: Dataset, source_network: str, symbol: str) -> datetime | None:
@@ -196,7 +199,7 @@ async def _backfill_series(
         return await fetch_window(conn, ds, source_network, symbol, since, until, until, track_progress=True)
     inserted = 0
     latest = await _edge(conn, ds, source_network, symbol, "max")
-    if latest is not None and latest + ds.step + ds.lag <= until:
+    if latest is not None and _due(ds, latest, until):
         inserted += await fetch_window(conn, ds, source_network, symbol, latest + ds.step, until, until)
     if cursor > since:
         inserted += await fetch_window(
@@ -282,7 +285,7 @@ async def heal_since_last(
             latest = await _edge(conn, ds, source_network, symbol, "max")
             if latest is None and seed_lookback is None:
                 continue
-            if latest is not None and latest + ds.step + ds.lag > now:
+            if latest is not None and not _due(ds, latest, now):
                 continue
             start = now - seed_lookback if latest is None else latest + ds.step
             inserted = await fetch_window(conn, ds, source_network, symbol, start, now, now)
