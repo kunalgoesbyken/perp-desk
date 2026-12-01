@@ -55,10 +55,6 @@ class VenueOrder:
     expires_at: datetime | None
 
     @property
-    def live(self) -> bool:
-        return self.status in LIVE
-
-    @property
     def remaining(self) -> Decimal:
         return self.base - self.filled_base
 
