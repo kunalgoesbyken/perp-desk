@@ -84,9 +84,11 @@ class Sentiment(Row):
 class Spec:
     model: type[Row]
     table: str
-    ref: Callable[[dict], str]
     key: Callable[[dict], dict]
     data_ts: Callable[[dict], datetime]
+
+    def ref(self, row: dict) -> str:
+        return ":".join([self.table.removeprefix("market."), *map(str, self.key(row).values())])
 
 
 def iso(value: datetime) -> str:
@@ -96,49 +98,42 @@ def iso(value: datetime) -> str:
 CANDLE = Spec(
     Candle,
     "market.candles",
-    lambda r: f"candles:{r['symbol']}:{r['interval']}:{iso(r['open_time'])}",
     lambda r: {"symbol": r["symbol"], "interval": r["interval"], "open_time": iso(r["open_time"])},
     lambda r: r["close_time"],
 )
 FUNDING = Spec(
     Funding,
     "market.funding",
-    lambda r: f"funding:{r['symbol']}:{iso(r['time'])}",
     lambda r: {"symbol": r["symbol"], "time": iso(r["time"])},
     lambda r: r["time"],
 )
 OI = Spec(
     OiHour,
     "market.oi_hourly",
-    lambda r: f"oi_hourly:{r['symbol']}:{iso(r['hour'])}",
     lambda r: {"symbol": r["symbol"], "hour": iso(r["hour"])},
     lambda r: r["hour"],
 )
 CTX = Spec(
     MarketCtx,
     "market.market_ctx",
-    lambda r: f"market_ctx:{r['symbol']}:{iso(r['ts'])}",
     lambda r: {"symbol": r["symbol"], "ts": iso(r["ts"])},
     lambda r: r["ts"],
 )
 BOOK = Spec(
     BookTop,
     "market.book_top",
-    lambda r: f"book_top:{r['symbol']}:{iso(r['ts'])}",
     lambda r: {"symbol": r["symbol"], "ts": iso(r["ts"])},
     lambda r: r["ts"],
 )
 NEWS = Spec(
     NewsItem,
     "market.news",
-    lambda r: f"news:{r['id']}",
     lambda r: {"id": r["id"]},
     lambda r: r["seen_at"],
 )
 SENTIMENT = Spec(
     Sentiment,
     "market.sentiment",
-    lambda r: f"sentiment:{r['source']}:{iso(r['ts'])}",
     lambda r: {"source": r["source"], "ts": iso(r["ts"])},
     lambda r: r["ts"],
 )
