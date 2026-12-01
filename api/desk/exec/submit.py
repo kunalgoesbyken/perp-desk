@@ -47,6 +47,10 @@ def _latency_ms(ack_ts: datetime | None, md_ts: datetime | None) -> int | None:
     return round((ack_ts - md_ts).total_seconds() * 1000)
 
 
+def _unacked(tx: SignedTx, order: OrderRef, state: str, resends: int) -> Submitted:
+    return Submitted(order.id, order.client_order_index, tx.tx_hash, state, None, None, resends)
+
+
 class Executor:
     def __init__(self, conn: AsyncConnection, venue: Venue, clock: Callable[[], datetime] = utcnow) -> None:
         self.conn = conn
@@ -156,9 +160,7 @@ class Executor:
                     return await self._nonce_moved(tx, order, resends)
                 if resends >= self._cfg.max_resends or self._clock() >= resend_until:
                     await journal.mark(self.conn, self.network, tx.tx_hash, "unknown", error="unresolved")
-                    return Submitted(
-                        order.id, order.client_order_index, tx.tx_hash, "submitted", None, None, resends
-                    )
+                    return _unacked(tx, order, "submitted", resends)
                 if not protective and await journal.killed(self.conn, self.network):
                     return await self._killed_mid_resend(tx, order, resends)
                 resends += 1
@@ -181,7 +183,7 @@ class Executor:
             self.conn, self.network, tx.tx_hash, "unknown", error="kill switch stopped resends"
         )
         log.warning("submit.resend_stopped_by_kill", tx_hash=tx.tx_hash, order_id=str(order.id))
-        return Submitted(order.id, order.client_order_index, tx.tx_hash, "submitted", None, None, resends)
+        return _unacked(tx, order, "submitted", resends)
 
     async def _nonce_moved(self, tx: SignedTx, order: OrderRef, resends: int) -> Submitted:
         found = (await self.venue.orders_by_coi([order.client_order_index])).get(order.client_order_index)
@@ -197,4 +199,4 @@ class Executor:
         await journal.mark(self.conn, self.network, tx.tx_hash, "expired", error="nonce moved, order unseen")
         await transition(self.conn, order.id, "expired", "executor", record)
         await report(self.conn, self.network, "submit_timeout", [record], [record])
-        return Submitted(order.id, order.client_order_index, tx.tx_hash, "expired", None, None, resends)
+        return _unacked(tx, order, "expired", resends)
