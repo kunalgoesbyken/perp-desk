@@ -1,5 +1,9 @@
 import asyncio
+import json
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from dataclasses import asdict
 from datetime import UTC, datetime
 
 import typer
@@ -13,12 +17,21 @@ from desk.data.oi_archive import sync_oi
 from desk.data.quality import health
 from desk.data.recorder import Recorder
 from desk.db import connect, pool
+from desk.exec.factory import VenueUnavailable, build_venue
+from desk.exec.monitor import plain
+from desk.exec.reconcile import reconcile
+from desk.exec.submit import Executor
 from desk.migrate import migrate
+from desk.risk.killswitch import engage, kill, rearm
+from desk.risk.mainnet_lock import WrongPhrase, unlock
 
 if sys.platform == "win32":
     asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
+CLI_ACTOR = "operator:cli"
 app = typer.Typer(no_args_is_help=True)
+mainnet_app = typer.Typer(no_args_is_help=True)
+app.add_typer(mainnet_app, name="mainnet", help="Mainnet lock controls.")
 
 
 @app.callback()
@@ -129,3 +142,75 @@ async def _health() -> str:
 @app.command("data-health")
 def data_health_cmd() -> None:
     typer.echo(asyncio.run(_health()))
+
+
+def _dump(value: object) -> str:
+    return json.dumps(plain(value), indent=2)
+
+
+@asynccontextmanager
+async def _executor() -> AsyncIterator[Executor]:
+    settings = desk_settings.get()
+    db_pool = pool(settings.database_url)
+    await db_pool.open()
+    try:
+        venue = build_venue(settings.network, db_pool, "cli")
+        async with connect(settings.database_url, autocommit=True) as conn:
+            yield Executor(conn, venue)
+    finally:
+        await db_pool.close()
+
+
+async def _kill(flatten: bool) -> str:
+    settings = desk_settings.get()
+    try:
+        async with _executor() as ex:
+            report = await kill(ex, flatten=flatten, actor=CLI_ACTOR)
+    except VenueUnavailable as err:
+        async with connect(settings.database_url, autocommit=True) as conn:
+            version = await engage(conn, settings.network, CLI_ACTOR)
+        return f"kill switch engaged (version {version}); venue actions skipped: {err}"
+    return _dump(asdict(report))
+
+
+@app.command("kill")
+def kill_cmd(flatten: bool = typer.Option(False, help="Also close every position.")) -> None:
+    typer.echo(asyncio.run(_kill(flatten)))
+
+
+async def _rearm() -> int:
+    settings = desk_settings.get()
+    async with connect(settings.database_url, autocommit=True) as conn:
+        return await rearm(conn, settings.network, CLI_ACTOR)
+
+
+@app.command("rearm")
+def rearm_cmd() -> None:
+    typer.echo(f"kill switch re-armed (version {asyncio.run(_rearm())})")
+
+
+async def _reconcile() -> str:
+    async with _executor() as ex:
+        report = await reconcile(ex, "cli", CLI_ACTOR)
+    return _dump(asdict(report))
+
+
+@app.command("reconcile")
+def reconcile_cmd() -> None:
+    typer.echo(asyncio.run(_reconcile()))
+
+
+async def _unlock(phrase: str) -> bool:
+    async with connect(desk_settings.get().database_url, autocommit=True) as conn:
+        return await unlock(conn, phrase, CLI_ACTOR)
+
+
+@mainnet_app.command("unlock")
+def mainnet_unlock_cmd() -> None:
+    phrase = typer.prompt("type the mainnet unlock phrase")
+    try:
+        changed = asyncio.run(_unlock(phrase))
+    except WrongPhrase as err:
+        typer.echo(str(err), err=True)
+        raise typer.Exit(1) from err
+    typer.echo("mainnet unlocked, approval mode forced" if changed else "mainnet was already unlocked")

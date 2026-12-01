@@ -1,0 +1,124 @@
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from desk.alerts import alert
+from desk.exec import journal, monitor, protect
+from desk.exec.orders import transition
+from desk.exec.submit import Executor
+
+
+@dataclass
+class ReconcileReport:
+    report_id: int
+    applied: list[dict] = field(default_factory=list)
+    diffs: list[dict] = field(default_factory=list)
+    protection: dict[str, str] = field(default_factory=dict)
+
+
+async def _unseen(ex: Executor, row: dict, next_nonce: int, now: datetime) -> tuple[bool, dict]:
+    tx = await journal.latest_for_order(ex.conn, row["id"])
+    record = monitor.plain(
+        {
+            "kind": "missing_at_venue",
+            "order_id": row["id"],
+            "client_order_index": row["client_order_index"],
+            "local_state": row["state"],
+            "tx_hash": tx["tx_hash"] if tx else None,
+            "tx_nonce": tx["nonce"] if tx else None,
+            "venue_next_nonce": next_nonce,
+            "tx_expires_at": tx["expires_at"] if tx else None,
+        }
+    )
+    if row["state"] != "submitted" or tx is None or now < tx["expires_at"]:
+        return False, record
+    status = await ex.venue.tx_status(tx["tx_hash"])
+    if status != "unknown":
+        return False, {**record, "tx_status": status}
+    expired = {**record, "kind": "expired_unseen"}
+    await journal.mark(ex.conn, ex.network, tx["tx_hash"], "expired", error="never seen by the venue")
+    await transition(ex.conn, row["id"], "expired", "reconcile", expired)
+    return True, expired
+
+
+async def _journal(ex: Executor) -> list[dict]:
+    resolved: list[dict] = []
+    for tx in await journal.unresolved(ex.conn, ex.network):
+        status = await ex.venue.tx_status(tx["tx_hash"])
+        if status == "unknown":
+            continue
+        settled = "failed" if status == "failed" else "confirmed"
+        await journal.mark(ex.conn, ex.network, tx["tx_hash"], settled)
+        resolved.append(
+            {"kind": "journal", "tx_hash": tx["tx_hash"], "nonce": tx["nonce"], "status": settled}
+        )
+    return resolved
+
+
+async def _unknown_venue_orders(ex: Executor) -> list[dict]:
+    active = await ex.venue.active_orders()
+    rows = await (
+        await ex.conn.execute(
+            "select client_order_index from desk.orders where network = %s and client_order_index = any(%s)",
+            (ex.network, [o.client_order_index for o in active]),
+        )
+    ).fetchall()
+    known = {r["client_order_index"] for r in rows}
+    return [
+        monitor.plain(
+            {
+                "kind": "unknown_venue_order",
+                "client_order_index": o.client_order_index,
+                "venue_order_index": o.venue_order_index,
+                "symbol": o.symbol,
+                "side": o.side,
+                "order_type": o.order_type,
+                "base": o.base,
+                "status": o.status,
+            }
+        )
+        for o in active
+        if o.client_order_index not in known
+    ]
+
+
+async def _positions(ex: Executor, now: datetime) -> list[dict]:
+    venue = await ex.venue.positions()
+    local = await monitor.local_bases(ex.conn, ex.network)
+    async with ex.conn.transaction():
+        for p in venue.values():
+            await ex.conn.execute(
+                "insert into desk.position_snapshots (network, ts, symbol, base, entry_px, mark, liq_px, "
+                "upnl, funding_paid) values (%s, %s, %s, %s, %s, %s, %s, %s, %s) on conflict do nothing",
+                (ex.network, now, p.symbol, p.base, p.entry_px, p.mark, p.liq_px, p.upnl, p.funding_paid),
+            )
+    diffs = []
+    for symbol in sorted(set(venue) | set(local)):
+        venue_base = venue[symbol].base if symbol in venue else 0
+        local_base = local.get(symbol, 0)
+        if venue_base != local_base:
+            diffs.append(
+                monitor.plain(
+                    {"kind": "position", "symbol": symbol, "local_base": local_base, "venue_base": venue_base}
+                )
+            )
+    return diffs
+
+
+async def reconcile(ex: Executor, trigger: str, actor: str) -> ReconcileReport:
+    now = ex.now()
+    synced = await monitor.sync(ex.conn, ex.venue, "reconcile")
+    applied, diffs = list(synced.applied), list(synced.diffs)
+    next_nonce = await ex.venue.next_nonce()
+    for row in synced.missing:
+        done, record = await _unseen(ex, row, next_nonce, now)
+        (applied if done else diffs).append(record)
+    applied += await _journal(ex)
+    diffs += await _unknown_venue_orders(ex)
+    diffs += await _positions(ex, now)
+    report_id = await monitor.report(ex.conn, ex.network, trigger, diffs, applied)
+    if diffs:
+        await alert(
+            ex.conn, ex.network, "reconcile", "warn", f"reconcile {report_id}: {len(diffs)} difference(s)"
+        )
+    protection = await protect.watchdog(ex, actor)
+    return ReconcileReport(report_id=report_id, applied=applied, diffs=diffs, protection=protection)
