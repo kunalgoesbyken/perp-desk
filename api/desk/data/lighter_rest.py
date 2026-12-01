@@ -42,7 +42,7 @@ def _ms(value: datetime) -> int:
     return round(value.timestamp() * 1000)
 
 
-def _from_ms(value: int) -> datetime:
+def from_ms(value: int) -> datetime:
     return datetime.fromtimestamp(value / 1000, UTC)
 
 
@@ -211,7 +211,7 @@ class LighterRest:
             CandleRow(
                 symbol=symbol,
                 interval=interval,
-                open_time=(opened := _from_ms(c["t"])),
+                open_time=(opened := from_ms(c["t"])),
                 close_time=opened + step,
                 open=Decimal(c["o"]),
                 high=Decimal(c["h"]),

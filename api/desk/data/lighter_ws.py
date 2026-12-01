@@ -10,6 +10,7 @@ import structlog
 import websockets
 from websockets.exceptions import ConnectionClosed
 
+from desk.data.lighter_rest import from_ms
 from desk.data.quality import FeedStatus
 
 log = structlog.get_logger()
@@ -133,9 +134,7 @@ class LighterWS:
             return
         await self._status.seen(STATS_CHANNEL, symbol)
         recv_ts = datetime.now(UTC)
-        server_ts = (
-            datetime.fromtimestamp(message["timestamp"] / 1000, UTC) if "timestamp" in message else recv_ts
-        )
+        server_ts = from_ms(message["timestamp"]) if "timestamp" in message else recv_ts
         try:
             await self._on_stats(symbol, stats, server_ts, recv_ts)
         except Exception:
