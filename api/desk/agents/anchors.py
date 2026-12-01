@@ -137,6 +137,97 @@ def _dec(value: float) -> Decimal:
     return Decimal(str(value))
 
 
+def _atr_ok(atr: Decimal) -> bool:
+    return isinstance(atr, Decimal) and atr.is_finite() and atr > 0
+
+
+def _op(sign: int) -> str:
+    return "-" if sign < 0 else "+"
+
+
+def _priced(violations: list[Violation], level: str, value: Decimal) -> Decimal | None:
+    if value <= 0:
+        violations.append(Violation("non_positive_price", level, f"{level} resolves to {value}"))
+        return None
+    return value
+
+
+def _derivation(
+    level: str, ref: str, formula: str, inputs: dict[str, str], value: Decimal | None
+) -> Derivation:
+    return Derivation(level, ref, formula, inputs, value if value is not None else Decimal(0))
+
+
+def _entry(
+    anchors: TradeAnchors, row: AnchorRow, violations: list[Violation]
+) -> tuple[Decimal | None, Derivation]:
+    offset = _dec(anchors.entry_offset_bps)
+    limit = _priced(violations, "limit_price", row.price * (1 + offset / BPS))
+    formula = f"{row.formula} * (1 + entry_offset_bps / 10000)"
+    inputs = {**row.inputs, "entry_offset_bps": str(offset)}
+    return limit, _derivation("limit_price", anchors.entry_ref, formula, inputs, limit)
+
+
+def _stop(
+    anchors: TradeAnchors, row: AnchorRow, adverse: int, atr: Decimal, violations: list[Violation]
+) -> tuple[Decimal | None, Derivation]:
+    value = _dec(anchors.stop_value)
+    inputs = {**row.inputs, "stop_mode": anchors.stop_mode, "stop_value": str(value)}
+    stop: Decimal | None = None
+    if anchors.stop_mode == "atr_mult":
+        if _atr_ok(atr):
+            stop = _priced(violations, "stop_loss", row.price + adverse * value * atr)
+        formula = f"{row.formula} {_op(adverse)} stop_value * atr"
+        inputs["atr"] = str(atr)
+    else:
+        stop = _priced(violations, "stop_loss", row.price * (1 + adverse * value / BPS))
+        formula = f"{row.formula} * (1 {_op(adverse)} stop_value / 10000)"
+    return stop, _derivation("stop_loss", anchors.stop_ref, formula, inputs, stop)
+
+
+def _stop_checks(
+    limit: Decimal, stop: Decimal, adverse: int, atr: Decimal, cfg: AnchorsConfig
+) -> list[Violation]:
+    found = []
+    if (limit - stop) * adverse > 0:
+        found.append(
+            Violation("stop_side", "stop_loss", f"stop {stop} is on the wrong side of entry {limit}")
+        )
+    if _atr_ok(atr) and not cfg.stop_atr_min <= abs(limit - stop) / atr <= cfg.stop_atr_max:
+        found.append(
+            Violation(
+                "stop_distance",
+                "stop_loss",
+                f"stop is {abs(limit - stop) / atr:.4f} atr from entry, "
+                f"allowed {cfg.stop_atr_min} to {cfg.stop_atr_max}",
+            )
+        )
+    return found
+
+
+def _take_profit(
+    anchors: TradeAnchors,
+    row: AnchorRow,
+    adverse: int,
+    limit: Decimal | None,
+    stop: Decimal | None,
+    violations: list[Violation],
+) -> tuple[Decimal | None, Derivation]:
+    value = _dec(anchors.tp_value)
+    inputs = {**row.inputs, "tp_mode": anchors.tp_mode, "tp_value": str(value)}
+    tp: Decimal | None = None
+    if anchors.tp_mode == "offset_bps":
+        tp = _priced(violations, "take_profit", row.price * (1 - adverse * value / BPS))
+        formula = f"{row.formula} * (1 {_op(-adverse)} tp_value / 10000)"
+    else:
+        formula = f"limit_price {_op(-adverse)} tp_value * risk"
+        if limit is not None and stop is not None:
+            risk = abs(limit - stop)
+            inputs["risk"] = str(risk)
+            tp = _priced(violations, "take_profit", limit - adverse * value * risk)
+    return tp, _derivation("take_profit", anchors.tp_ref, formula, inputs, tp)
+
+
 def resolve(
     anchors: TradeAnchors,
     side: Side,
@@ -158,78 +249,13 @@ def resolve(
 
     violations: list[Violation] = []
     adverse = -1 if side == "buy" else 1
-    atr_ok = isinstance(atr, Decimal) and atr.is_finite() and atr > 0
-    if not atr_ok:
+    if not _atr_ok(atr):
         violations.append(Violation("bad_atr", "atr", f"atr must be positive and finite, got {atr}"))
-
-    def priced(level: str, value: Decimal | None) -> Decimal | None:
-        if value is not None and value <= 0:
-            violations.append(Violation("non_positive_price", level, f"{level} resolves to {value}"))
-            return None
-        return value
-
-    entry_row = rows[anchors.entry_ref]
-    offset = _dec(anchors.entry_offset_bps)
-    limit = priced("limit_price", entry_row.price * (1 + offset / BPS))
-    derivations = [
-        Derivation(
-            "limit_price",
-            anchors.entry_ref,
-            f"{entry_row.formula} * (1 + entry_offset_bps / 10000)",
-            {**entry_row.inputs, "entry_offset_bps": str(offset)},
-            limit if limit is not None else Decimal(0),
-        )
-    ]
-
-    stop_row = rows[anchors.stop_ref]
-    stop_value = _dec(anchors.stop_value)
-    stop: Decimal | None = None
-    stop_inputs = {**stop_row.inputs, "stop_mode": anchors.stop_mode, "stop_value": str(stop_value)}
-    if anchors.stop_mode == "atr_mult":
-        if atr_ok:
-            stop = priced("stop_loss", stop_row.price + adverse * stop_value * atr)
-        stop_formula = f"{stop_row.formula} {'-' if adverse < 0 else '+'} stop_value * atr"
-        stop_inputs["atr"] = str(atr)
-    else:
-        stop = priced("stop_loss", stop_row.price * (1 + adverse * stop_value / BPS))
-        stop_formula = f"{stop_row.formula} * (1 {'-' if adverse < 0 else '+'} stop_value / 10000)"
-    derivations.append(
-        Derivation(
-            "stop_loss", anchors.stop_ref, stop_formula, stop_inputs, stop if stop is not None else Decimal(0)
-        )
-    )
-
+    limit, entry = _entry(anchors, rows[anchors.entry_ref], violations)
+    stop, stop_derivation = _stop(anchors, rows[anchors.stop_ref], adverse, atr, violations)
     if limit is not None and stop is not None:
-        if (limit - stop) * adverse > 0:
-            violations.append(
-                Violation("stop_side", "stop_loss", f"stop {stop} is on the wrong side of entry {limit}")
-            )
-        if atr_ok and not cfg.stop_atr_min <= abs(limit - stop) / atr <= cfg.stop_atr_max:
-            violations.append(
-                Violation(
-                    "stop_distance",
-                    "stop_loss",
-                    f"stop is {abs(limit - stop) / atr:.4f} atr from entry, "
-                    f"allowed {cfg.stop_atr_min} to {cfg.stop_atr_max}",
-                )
-            )
-
-    tp_row = rows[anchors.tp_ref]
-    tp_value = _dec(anchors.tp_value)
-    tp: Decimal | None = None
-    tp_inputs = {**tp_row.inputs, "tp_mode": anchors.tp_mode, "tp_value": str(tp_value)}
-    if anchors.tp_mode == "offset_bps":
-        tp = priced("take_profit", tp_row.price * (1 - adverse * tp_value / BPS))
-        tp_formula = f"{tp_row.formula} * (1 {'+' if adverse < 0 else '-'} tp_value / 10000)"
-    else:
-        tp_formula = f"limit_price {'+' if adverse < 0 else '-'} tp_value * risk"
-        if limit is not None and stop is not None:
-            risk = abs(limit - stop)
-            tp_inputs["risk"] = str(risk)
-            tp = priced("take_profit", limit - adverse * tp_value * risk)
-    derivations.append(
-        Derivation("take_profit", anchors.tp_ref, tp_formula, tp_inputs, tp if tp is not None else Decimal(0))
-    )
+        violations += _stop_checks(limit, stop, adverse, atr, cfg)
+    tp, tp_derivation = _take_profit(anchors, rows[anchors.tp_ref], adverse, limit, stop, violations)
     if limit is not None and tp is not None and (tp - limit) * adverse >= 0:
         violations.append(
             Violation("tp_side", "take_profit", f"take-profit {tp} is not beyond entry {limit}")
@@ -237,4 +263,4 @@ def resolve(
 
     if violations:
         raise AnchorError(violations)
-    return ResolvedLevels(limit, stop, tp, tuple(derivations))
+    return ResolvedLevels(limit, stop, tp, (entry, stop_derivation, tp_derivation))
