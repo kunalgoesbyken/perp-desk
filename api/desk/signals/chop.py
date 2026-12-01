@@ -8,6 +8,7 @@ from typing import Literal
 from desk.config import ChopConfig
 
 Series = Sequence[tuple[datetime, Decimal]]
+SIGNAL_NAME = "chop_score"
 
 ZERO = Decimal(0)
 ONE = Decimal(1)

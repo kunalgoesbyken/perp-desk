@@ -49,6 +49,14 @@ class ScaledOrder:
     notional: Decimal
 
 
+def closing_side(base: Decimal) -> Side:
+    return "sell" if base > 0 else "buy"
+
+
+def opening_side(base: Decimal) -> Side:
+    return "buy" if base > 0 else "sell"
+
+
 def _positive(value: Decimal, name: str) -> None:
     if not isinstance(value, Decimal):
         raise TypeError(f"{name} must be a Decimal, got {type(value).__name__}")

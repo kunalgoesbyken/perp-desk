@@ -2,7 +2,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from desk.data.marks import Touch
-from desk.exec.units import OrderType, Side
+from desk.exec.units import OrderType, Side, closing_side
 
 ZERO = Decimal(0)
 ONE = Decimal(1)
@@ -28,10 +28,6 @@ class FillEffect:
 
 def signed(side: Side, base: Decimal) -> Decimal:
     return base if side == "buy" else -base
-
-
-def closing_side(base: Decimal) -> Side:
-    return "sell" if base > 0 else "buy"
 
 
 def taker_px(side: Side, touch: Touch, mark: Decimal, slippage_bps: Decimal) -> Decimal:

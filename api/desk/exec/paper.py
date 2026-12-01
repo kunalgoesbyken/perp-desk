@@ -13,8 +13,9 @@ from desk import config
 from desk.config import Network
 from desk.data.marks import Mark, funding_rate, latest_mark, latest_touch, marks_between
 from desk.exec import paper_engine as engine
-from desk.exec.units import MarketMeta, Side, scale_order
+from desk.exec.units import MarketMeta, Side, closing_side, scale_order
 from desk.exec.venue import (
+    INVALID_NONCE,
     Account,
     Fill,
     FillPage,
@@ -155,7 +156,7 @@ class PaperVenue:
                 raise VenueRejected("expired", "signed transaction has expired")
             expected = await self._nonce(conn, payload["api_key_index"])
             if payload["nonce"] != expected:
-                raise VenueRejected("invalid_nonce", f"expected nonce {expected}")
+                raise VenueRejected(INVALID_NONCE, f"expected nonce {expected}")
             await conn.execute(
                 "update paper.nonces set next_nonce = next_nonce + 1 where api_key_index = %s",
                 (payload["api_key_index"],),
@@ -401,7 +402,7 @@ class PaperVenue:
         liq = engine.liquidation_px(position, mmf)
         if liq is None or not engine.liquidated(position, liq, mark.px):
             return
-        side = engine.closing_side(position.base)
+        side = closing_side(position.base)
         await self._book_fill(conn, position, side, abs(position.base), liq, "liquidation", mark.ts, None)
         await conn.execute(
             "update paper.orders set status = 'cancelled', reason = 'liquidated', updated_at = %s "

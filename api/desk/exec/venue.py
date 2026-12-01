@@ -13,6 +13,7 @@ Issued = ApprovedOrder | ProtectiveOrder
 TxStatus = Literal["unknown", "pending", "executed", "failed"]
 VenueOrderStatus = Literal["open", "pending", "filled", "cancelled", "expired"]
 LIVE = ("open", "pending")
+INVALID_NONCE = "invalid_nonce"
 
 
 class VenueTimeout(Exception):

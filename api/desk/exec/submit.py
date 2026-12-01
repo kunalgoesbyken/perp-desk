@@ -1,0 +1,191 @@
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from uuid import UUID
+
+import structlog
+from psycopg import AsyncConnection
+
+from desk import config
+from desk.db import held_lock
+from desk.exec import journal
+from desk.exec.issue import recheck
+from desk.exec.monitor import report
+from desk.exec.orders import transition
+from desk.exec.units import UnitsError
+from desk.exec.venue import INVALID_NONCE, Issued, SignedTx, Venue, VenueRejected, VenueTimeout
+from desk.risk.gate import ApprovedOrder, GateRejected, ProtectiveOrder
+
+log = structlog.get_logger()
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+@dataclass(frozen=True)
+class OrderRef:
+    id: UUID
+    client_order_index: int
+
+
+@dataclass(frozen=True)
+class Submitted:
+    order_id: UUID
+    client_order_index: int
+    tx_hash: str
+    state: str
+    ack_ts: datetime | None
+    latency_ms: int | None
+    resends: int
+
+
+def _latency_ms(ack_ts: datetime | None, md_ts: datetime | None) -> int | None:
+    if ack_ts is None or md_ts is None:
+        return None
+    return round((ack_ts - md_ts).total_seconds() * 1000)
+
+
+class Executor:
+    def __init__(self, conn: AsyncConnection, venue: Venue, clock: Callable[[], datetime] = utcnow) -> None:
+        self.conn = conn
+        self.venue = venue
+        self.network = venue.network
+        self._clock = clock
+        self._cfg = config.execution()
+
+    def now(self) -> datetime:
+        return self._clock()
+
+    @asynccontextmanager
+    async def locked(self) -> AsyncIterator[None]:
+        async with held_lock(self.conn, f"desk.exec:{self.network}"):
+            yield
+
+    async def set_leverage(self, order: ApprovedOrder) -> None:
+        async with self.locked():
+            await self.venue.set_leverage(order)
+
+    async def cancel(self, symbol: str, client_order_index: int) -> None:
+        async with self.locked():
+            await self.venue.cancel(symbol, client_order_index)
+
+    async def cancel_all(self) -> None:
+        async with self.locked():
+            await self.venue.cancel_all()
+
+    async def submit(self, issued: Issued, order: OrderRef) -> Submitted:
+        async with self.locked():
+            now = self._clock()
+            try:
+                md_ts = await recheck(self.conn, self.venue, issued, order.id, now)
+                nonce = await self.venue.next_nonce()
+                tx = await self.venue.sign_place(issued, order.client_order_index, nonce, now)
+            except (GateRejected, UnitsError) as err:
+                await transition(self.conn, order.id, "rejected", "executor", {"error": str(err)})
+                raise
+            try:
+                await journal.record_signed(
+                    self.conn,
+                    self.network,
+                    tx,
+                    order.id,
+                    md_ts,
+                    protective=isinstance(issued, ProtectiveOrder),
+                )
+            except journal.Killed:
+                await transition(self.conn, order.id, "cancelled", "kill_switch", {"tx_hash": tx.tx_hash})
+                raise
+            except journal.NonceInFlight as err:
+                await transition(self.conn, order.id, "rejected", "executor", {"error": str(err)})
+                raise
+            return await self._send(tx, order, md_ts)
+
+    async def _send(self, tx: SignedTx, order: OrderRef, md_ts: datetime | None) -> Submitted:
+        try:
+            ack_ts = await self.venue.send(tx)
+        except VenueTimeout:
+            log.warning("submit.timeout", tx_hash=tx.tx_hash, nonce=tx.nonce, order_id=str(order.id))
+            return await self._resolve(tx, order, md_ts)
+        except VenueRejected as err:
+            await self._failed(tx, order, err)
+            raise
+        return await self._acked(tx, order, ack_ts, md_ts, "sent", 0)
+
+    async def _acked(
+        self,
+        tx: SignedTx,
+        order: OrderRef,
+        ack_ts: datetime,
+        md_ts: datetime | None,
+        status: journal.JournalStatus,
+        resends: int,
+    ) -> Submitted:
+        latency = _latency_ms(ack_ts, md_ts)
+        await journal.mark(self.conn, self.network, tx.tx_hash, status, sent_at=ack_ts)
+        await transition(
+            self.conn,
+            order.id,
+            "acknowledged",
+            "venue",
+            {"tx_hash": tx.tx_hash, "resends": resends, "journal": status},
+            {"ack_ts": ack_ts, "latency_ms": latency},
+        )
+        return Submitted(
+            order.id, order.client_order_index, tx.tx_hash, "acknowledged", ack_ts, latency, resends
+        )
+
+    async def _failed(self, tx: SignedTx, order: OrderRef, err: VenueRejected) -> None:
+        await journal.mark(self.conn, self.network, tx.tx_hash, "failed", error=str(err))
+        await transition(self.conn, order.id, "rejected", "venue", {"code": err.code, "tx_hash": tx.tx_hash})
+
+    async def _resolve(self, tx: SignedTx, order: OrderRef, md_ts: datetime | None) -> Submitted:
+        resend_until = tx.signed_at + timedelta(seconds=self._cfg.resend_window_s)
+        resends = 0
+        try:
+            while True:
+                status = await self.venue.tx_status(tx.tx_hash)
+                if status in ("executed", "pending"):
+                    return await self._acked(tx, order, self._clock(), None, "confirmed", resends)
+                if status == "failed":
+                    err = VenueRejected("tx_failed", "the venue applied and failed the transaction")
+                    await self._failed(tx, order, err)
+                    raise err
+                if await self.venue.next_nonce() != tx.nonce:
+                    return await self._nonce_moved(tx, order, resends)
+                if resends >= self._cfg.max_resends or self._clock() >= resend_until:
+                    await journal.mark(self.conn, self.network, tx.tx_hash, "unknown", error="unresolved")
+                    return Submitted(
+                        order.id, order.client_order_index, tx.tx_hash, "submitted", None, None, resends
+                    )
+                resends += 1
+                log.warning("submit.resend", tx_hash=tx.tx_hash, nonce=tx.nonce, attempt=resends)
+                try:
+                    ack_ts = await self.venue.send(tx)
+                except VenueTimeout:
+                    continue
+                except VenueRejected as err:
+                    if err.code == INVALID_NONCE:
+                        continue
+                    await self._failed(tx, order, err)
+                    raise
+                return await self._acked(tx, order, ack_ts, md_ts, "sent", resends)
+        finally:
+            await self.venue.refresh_nonce()
+
+    async def _nonce_moved(self, tx: SignedTx, order: OrderRef, resends: int) -> Submitted:
+        found = (await self.venue.orders_by_coi([order.client_order_index])).get(order.client_order_index)
+        if found is not None:
+            return await self._acked(tx, order, self._clock(), None, "confirmed", resends)
+        record = {
+            "kind": "submit_timeout_unseen",
+            "order_id": str(order.id),
+            "client_order_index": order.client_order_index,
+            "tx_hash": tx.tx_hash,
+            "nonce": tx.nonce,
+        }
+        await journal.mark(self.conn, self.network, tx.tx_hash, "expired", error="nonce moved, order unseen")
+        await transition(self.conn, order.id, "expired", "executor", record)
+        await report(self.conn, self.network, "submit_timeout", [record], [record])
+        return Submitted(order.id, order.client_order_index, tx.tx_hash, "expired", None, None, resends)
