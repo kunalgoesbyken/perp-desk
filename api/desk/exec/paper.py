@@ -13,7 +13,7 @@ from desk import config
 from desk.config import Network
 from desk.data.marks import Mark, funding_rate, latest_mark, latest_touch, marks_between
 from desk.exec import paper_engine as engine
-from desk.exec.units import MarketMeta, Side, closing_side, scale_order
+from desk.exec.units import MarketMeta, Side, closing_side
 from desk.exec.venue import (
     INVALID_NONCE,
     LIVE,
@@ -109,14 +109,7 @@ class PaperVenue:
     async def sign_place(self, order: Issued, client_order_index: int, nonce: int, now: datetime) -> SignedTx:
         request = require_issued(order, now).order
         meta = self._meta[request.symbol]
-        scaled = scale_order(
-            meta,
-            size=request.size,
-            side=request.side,
-            price=request.price,
-            order_type=request.order_type,
-            trigger_price=request.trigger_price,
-        )
+        scaled = request.scaled(meta)
         resting = request.order_type in TRIGGER_TYPES or request.tif != "ioc"
         order_expiry = now + timedelta(days=self._exec.order_expiry_days) if resting else None
         tx_expiry = now + timedelta(seconds=self._exec.signed_tx_ttl_s)

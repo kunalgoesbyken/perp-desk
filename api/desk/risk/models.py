@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 from pydantic import AwareDatetime, Field, model_validator
 
 from desk.config import Limits, Network, Strict
-from desk.exec.units import MarketMeta, OrderType, Side
+from desk.exec.units import MarketMeta, OrderType, ScaledOrder, Side, scale_order
 
 OrderClass = Literal["opening", "reduce_only", "protective"]
 Tif = Literal["ioc", "gtt", "post_only"]
@@ -57,6 +57,16 @@ class OrderRequest(Strict):
                 "protective orders must be immediate-or-cancel stop_loss, take_profit or market orders"
             )
         return self
+
+    def scaled(self, meta: MarketMeta) -> ScaledOrder:
+        return scale_order(
+            meta,
+            size=self.size,
+            side=self.side,
+            price=self.price,
+            order_type=self.order_type,
+            trigger_price=self.trigger_price,
+        )
 
 
 class Position(Strict):

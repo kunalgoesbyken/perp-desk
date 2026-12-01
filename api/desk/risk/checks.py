@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from decimal import Decimal
 
-from desk.exec.units import BPS, Side, UnitsError, scale_order
+from desk.exec.units import BPS, Side, UnitsError
 from desk.risk.models import (
     TRIGGER_TYPES,
     ZERO,
@@ -262,14 +262,7 @@ def _venue_rules(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome
     if meta is None:
         return Outcome(False, "none", "market meta", f"no venue meta for {order.symbol}")
     try:
-        scaled = scale_order(
-            meta,
-            size=order.size,
-            side=order.side,
-            price=order.price,
-            order_type=order.order_type,
-            trigger_price=order.trigger_price,
-        )
+        scaled = order.scaled(meta)
     except UnitsError as err:
         return Outcome(False, "invalid", "venue rules", str(err))
     floor = _d(ctx.limits.min_notional_usd) if order.order_class == "opening" else ZERO
