@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from decimal import Decimal
 
-from desk.exec.units import BPS, UnitsError, scale_order
+from desk.exec.units import BPS, Side, UnitsError, scale_order
 from desk.risk.models import (
     TRIGGER_TYPES,
     ZERO,
@@ -16,24 +16,20 @@ from desk.risk.models import (
 )
 
 
+def _resting(ctx: GateContext, symbol: str, side: Side) -> Decimal:
+    return sum(
+        (o.size for o in ctx.open_orders if o.symbol == symbol and o.side == side and not o.reduce_only),
+        ZERO,
+    )
+
+
 def _exposure(order: OrderRequest, ctx: GateContext) -> Exposure:
     symbols = {p.symbol for p in ctx.positions} | {o.symbol for o in ctx.open_orders} | {order.symbol}
     pre_total = post_total = symbol_pre = symbol_post = ZERO
     missing: list[str] = []
     for symbol in sorted(symbols):
         held = ctx.position_base(symbol)
-        buys = sum(
-            (o.size for o in ctx.open_orders if o.symbol == symbol and o.side == "buy" and not o.reduce_only),
-            ZERO,
-        )
-        sells = sum(
-            (
-                o.size
-                for o in ctx.open_orders
-                if o.symbol == symbol and o.side == "sell" and not o.reduce_only
-            ),
-            ZERO,
-        )
+        buys, sells = _resting(ctx, symbol, "buy"), _resting(ctx, symbol, "sell")
         settled = held
         if symbol == order.symbol:
             if order.reduce_only:
@@ -62,6 +58,10 @@ def _within(post: Decimal, limit: Decimal, pre: Decimal) -> bool:
 
 def _no_mark(order: OrderRequest) -> Outcome:
     return Outcome(False, "none", "a mark", f"no target-network mark for {order.symbol}")
+
+
+def _unvalued(ex: Exposure, limit: Decimal) -> Outcome:
+    return Outcome(False, "unknown", _s(limit), f"no mark to value exposure in {', '.join(ex.missing)}")
 
 
 def _kill_switch(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
@@ -126,7 +126,7 @@ def _max_position_per_symbol(order: OrderRequest, ctx: GateContext, ex: Exposure
 def _max_total_exposure(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
     limit = _d(ctx.limits.max_total_exposure_usd)
     if ex.missing:
-        return Outcome(False, "unknown", _s(limit), f"no mark to value exposure in {', '.join(ex.missing)}")
+        return _unvalued(ex, limit)
     ok = _within(ex.total_post, limit, ex.total_pre)
     return Outcome(
         ok,
@@ -139,7 +139,7 @@ def _max_total_exposure(order: OrderRequest, ctx: GateContext, ex: Exposure) -> 
 def _max_leverage(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outcome:
     limit = _d(ctx.limits.max_leverage)
     if ex.missing:
-        return Outcome(False, "unknown", _s(limit), f"no mark to value exposure in {', '.join(ex.missing)}")
+        return _unvalued(ex, limit)
     if ctx.equity <= 0:
         return Outcome(False, "unknown", _s(limit), f"equity {_s(ctx.equity)} is not positive")
     effective = ex.total_post / ctx.equity
@@ -196,7 +196,7 @@ def _rebase_sanity(order: OrderRequest, ctx: GateContext, ex: Exposure) -> Outco
         return Outcome(False, "none", _s(max_bps), f"no target and reference marks for {order.symbol}")
     if ctx.ref_mark_age_s is None:
         return Outcome(False, "none", _s(max_age), "reference mark age is unknown")
-    deviation = abs(mark / ref - 1) * BPS
+    deviation = _bps(mark, ref)
     ok = deviation <= max_bps and ctx.ref_mark_age_s <= max_age
     return Outcome(
         ok,
