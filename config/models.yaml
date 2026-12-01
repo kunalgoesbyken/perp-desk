@@ -1,3 +1,10 @@
+client:
+  max_attempts: 3
+  backoff_base_s: 1.0
+  backoff_max_s: 20.0
+  max_repairs: 2
+  timeout_s: 60
+
 providers:
   gemini:
     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
@@ -12,24 +19,29 @@ models:
     output_mode: json_schema
     tool_calling: native
     rpm: 15
+    max_output_tokens: 1500
     prices: {input_per_m: 0, output_per_m: 0}
   gemini-3.1-flash-lite:
     provider: gemini
     output_mode: json_schema
     tool_calling: native
     rpm: 15
+    max_output_tokens: 1500
     prices: {input_per_m: 0, output_per_m: 0}
   gemma-4-31b-it:
     provider: gemini
     output_mode: prompted
     tool_calling: json
     rpm: 30
+    max_output_tokens: 1500
     prices: {input_per_m: 0, output_per_m: 0}
   deepseek-flash:
     provider: deepseek
     output_mode: json_object
     tool_calling: native
     rpm: 60
+    max_output_tokens: 1500
+    max_tokens_param: max_tokens
     extra_body: {thinking: {type: disabled}}
     prices: {input_per_m: 0.30, output_per_m: 1.20}
 

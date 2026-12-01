@@ -88,8 +88,18 @@ class ModelEntry(Strict):
     output_mode: Literal["json_schema", "json_object", "prompted"]
     tool_calling: Literal["native", "json"]
     rpm: int
+    max_output_tokens: int
+    max_tokens_param: Literal["max_completion_tokens", "max_tokens"] = "max_completion_tokens"
     prices: Prices
     extra_body: dict = {}
+
+
+class ClientConfig(Strict):
+    max_attempts: int
+    backoff_base_s: float
+    backoff_max_s: float
+    max_repairs: int
+    timeout_s: float
 
 
 class Budget(Strict):
@@ -108,6 +118,7 @@ class Profile(Strict):
 
 
 class ModelsFile(Strict):
+    client: ClientConfig
     providers: dict[str, Provider]
     models: dict[str, ModelEntry]
     profiles: dict[str, Profile]
