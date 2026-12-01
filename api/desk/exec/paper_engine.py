@@ -2,11 +2,10 @@ from dataclasses import dataclass, replace
 from decimal import Decimal
 
 from desk.data.marks import Touch
-from desk.exec.units import OrderType, Side, closing_side
+from desk.exec.units import BPS, OrderType, Side, closing_side, worst_price
 
 ZERO = Decimal(0)
 ONE = Decimal(1)
-BPS = Decimal(10_000)
 
 
 @dataclass(frozen=True)
@@ -31,9 +30,8 @@ def signed(side: Side, base: Decimal) -> Decimal:
 
 
 def taker_px(side: Side, touch: Touch, mark: Decimal, slippage_bps: Decimal) -> Decimal:
-    if side == "buy":
-        return max(touch.ask, mark) * (ONE + slippage_bps / BPS)
-    return min(touch.bid, mark) * (ONE - slippage_bps / BPS)
+    worst = max(touch.ask, mark) if side == "buy" else min(touch.bid, mark)
+    return worst_price(worst, side, slippage_bps)
 
 
 def within_limit(side: Side, px: Decimal, limit: Decimal) -> bool:

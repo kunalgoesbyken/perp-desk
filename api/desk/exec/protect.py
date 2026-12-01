@@ -9,10 +9,10 @@ from psycopg import AsyncConnection
 from desk import config
 from desk.alerts import alert
 from desk.config import Network
-from desk.exec.groups import ONE, place, worst_price
+from desk.exec.groups import ONE, place
 from desk.exec.journal import NonceInFlight
 from desk.exec.submit import Executor, Submitted
-from desk.exec.units import OrderType, Side, UnitsError, closing_side, opening_side
+from desk.exec.units import OrderType, Side, UnitsError, closing_side, opening_side, worst_price
 from desk.exec.venue import VenueOrder, VenueRejected, VenueTimeout
 from desk.risk.gate import GateRejected
 from desk.risk.models import TRIGGER_TYPES, OrderRequest

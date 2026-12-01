@@ -11,6 +11,7 @@ OrderType = Literal["market", "limit", "stop_loss", "take_profit"]
 PRICE_MAX = 2**32 - 1
 BASE_MAX = 2**48 - 1
 MAX_ADJUSTED = 40
+BPS = Decimal(10_000)
 
 _EXACT = Context(prec=120)
 
@@ -55,6 +56,10 @@ def closing_side(base: Decimal) -> Side:
 
 def opening_side(base: Decimal) -> Side:
     return "buy" if base > 0 else "sell"
+
+
+def worst_price(px: Decimal, side: Side, bps: Decimal) -> Decimal:
+    return px * (1 + bps / BPS) if side == "buy" else px * (1 - bps / BPS)
 
 
 def _positive(value: Decimal, name: str) -> None:

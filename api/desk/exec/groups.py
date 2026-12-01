@@ -8,21 +8,16 @@ from desk.config import Network
 from desk.exec.issue import issue
 from desk.exec.orders import transition
 from desk.exec.submit import Executor, OrderRef, Submitted
-from desk.exec.units import Side, closing_side
+from desk.exec.units import Side, closing_side, worst_price
 from desk.exec.venue import Issued
 from desk.risk.gate import ApprovalInvalid, ApprovalRequired, ApprovedOrder, GateRejected
 from desk.risk.models import OrderRequest
 
 ONE = Decimal(1)
-BPS = Decimal(10_000)
 
 
 class NoPosition(LookupError):
     pass
-
-
-def worst_price(px: Decimal, side: Side, bps: Decimal) -> Decimal:
-    return px * (ONE + bps / BPS) if side == "buy" else px * (ONE - bps / BPS)
 
 
 async def create_group(

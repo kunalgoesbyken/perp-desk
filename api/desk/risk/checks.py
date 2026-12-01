@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from decimal import Decimal
 
-from desk.exec.units import UnitsError, scale_order
+from desk.exec.units import BPS, UnitsError, scale_order
 from desk.risk.models import (
     TRIGGER_TYPES,
     ZERO,
@@ -14,8 +14,6 @@ from desk.risk.models import (
     _s,
     reduce_only_violation,
 )
-
-BPS = Decimal(10_000)
 
 
 def _exposure(order: OrderRequest, ctx: GateContext) -> Exposure:
